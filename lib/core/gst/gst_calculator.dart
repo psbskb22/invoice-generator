@@ -79,6 +79,7 @@ class DocumentTotals {
     required this.mode,
     required this.lines,
     required this.reverseCharge,
+    required this.pricesIncludeTax,
     required this.roundOff,
     required this.byRate,
     required this.byHsn,
@@ -91,6 +92,9 @@ class DocumentTotals {
 
   /// Tax is shown but paid by the recipient, so it is not in [grandTotal].
   final bool reverseCharge;
+
+  /// Line rates included tax, so [gross] and [discount] include it too.
+  final bool pricesIncludeTax;
 
   /// Paise added (or taken off) to reach a whole rupee.
   final int roundOff;
@@ -152,6 +156,7 @@ abstract final class GstCalculator {
       mode: mode,
       lines: amounts,
       reverseCharge: reverseCharge,
+      pricesIncludeTax: pricesIncludeTax && mode != TaxMode.none,
       roundOff: roundOff,
       byRate: _byRate(lines, amounts),
       byHsn: _byHsn(lines, amounts),

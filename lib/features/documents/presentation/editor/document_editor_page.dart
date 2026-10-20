@@ -8,7 +8,9 @@ import '../../../../app/session_access.dart';
 import '../../../../app/widgets/common.dart';
 import '../../../../app/widgets/fields.dart';
 import '../../../../app/widgets/live_query.dart';
+import '../../../../core/format/money.dart';
 import '../../../../core/gst/gst_calculator.dart';
+import '../../../../core/gst/indian_state.dart';
 import '../../../../core/layout/window_size.dart';
 import '../../../business/domain/business.dart';
 import '../../../customers/data/customer_repository.dart';
@@ -18,7 +20,11 @@ import '../../../items/domain/item.dart';
 import '../../../items/presentation/item_form.dart';
 import '../../data/document_repository.dart';
 import '../../domain/document.dart';
+import '../../pdf/pdf_template.dart';
+import '../../pdf/printable_document.dart';
 import '../document_routes.dart';
+import '../pdf/document_pdf_page.dart';
+import '../pdf/document_pdf_preview.dart';
 import '../widgets/totals_panel.dart';
 import 'customer_picker.dart';
 import 'line_editor.dart';
@@ -45,6 +51,10 @@ class DocumentEditorPage extends StatefulWidget {
 }
 
 class _DocumentEditorPageState extends State<DocumentEditorPage> {
+  /// Whether large windows show the PDF beside the form; kept while the
+  /// app runs.
+  static var _showPreview = true;
+
   final _formKey = GlobalKey<FormState>();
   final _documents = sessionGet<DocumentRepository>();
   final _customers = sessionGet<CustomerRepository>();
@@ -229,6 +239,25 @@ class _DocumentEditorPageState extends State<DocumentEditorPage> {
     }
   }
 
+  /// Toggles the side preview on large windows; elsewhere opens it.
+  void _preview() {
+    if (WindowSize.of(context) == WindowSize.large) {
+      setState(() => _showPreview = !_showPreview);
+      return;
+    }
+    final printable = PrintableDocument.of(_cleaned(_draft!), _business);
+    showResponsiveDialog<void>(
+      context,
+      builder: (context) => Scaffold(
+        appBar: AppBar(
+          leading: const CloseButton(),
+          title: Text('Preview: ${printable.template.label}'),
+        ),
+        body: DocumentPdfPreview(printable: printable),
+      ),
+    );
+  }
+
   Future<bool> _confirmDiscard() async {
     if (!_dirty) return true;
     return confirm(
@@ -263,6 +292,7 @@ class _DocumentEditorPageState extends State<DocumentEditorPage> {
 
     final totals = DocumentRepository.totalsFor(draft, _business);
     final large = WindowSize.of(context) == WindowSize.large;
+    final sidePreview = large && _showPreview;
     final title = _isNew
         ? 'New ${widget.type.label.toLowerCase()}'
         : 'Edit draft';
@@ -304,6 +334,9 @@ class _DocumentEditorPageState extends State<DocumentEditorPage> {
           const SingleActivator(LogicalKeyboardKey.enter, meta: true): () =>
               _save(issue: true),
           const SingleActivator(LogicalKeyboardKey.escape): _close,
+          const SingleActivator(LogicalKeyboardKey.keyP, control: true):
+              _preview,
+          const SingleActivator(LogicalKeyboardKey.keyP, meta: true): _preview,
         },
         child: Focus(
           autofocus: true,
@@ -312,10 +345,27 @@ class _DocumentEditorPageState extends State<DocumentEditorPage> {
               leading: CloseButton(onPressed: _close),
               title: Text(title),
               actions: [
-                OutlinedButton(
-                  onPressed: _busy ? null : _save,
-                  child: const Text('Save draft'),
+                IconButton(
+                  tooltip: sidePreview
+                      ? 'Hide preview (Ctrl+P)'
+                      : 'Preview (Ctrl+P)',
+                  isSelected: sidePreview,
+                  icon: const Icon(Icons.preview_outlined),
+                  selectedIcon: const Icon(Icons.preview),
+                  onPressed: _preview,
                 ),
+                const SizedBox(width: 4),
+                if (WindowSize.of(context).isCompact)
+                  IconButton(
+                    tooltip: 'Save draft (Ctrl+S)',
+                    icon: const Icon(Icons.save_outlined),
+                    onPressed: _busy ? null : _save,
+                  )
+                else
+                  OutlinedButton(
+                    onPressed: _busy ? null : _save,
+                    child: const Text('Save draft'),
+                  ),
                 const SizedBox(width: 8),
                 FilledButton(
                   onPressed: _busy ? null : () => _save(issue: true),
@@ -330,15 +380,43 @@ class _DocumentEditorPageState extends State<DocumentEditorPage> {
                   ? Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(child: form),
-                        const VerticalDivider(width: 1),
-                        SizedBox(
-                          width: 360,
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.all(16),
-                            child: _Summary(totals: totals, document: draft),
-                          ),
+                        Expanded(
+                          flex: 11,
+                          child: sidePreview
+                              ? Column(
+                                  children: [
+                                    Expanded(child: form),
+                                    _TotalsBar(
+                                      totals: totals,
+                                      placeOfSupply: draft.placeOfSupply,
+                                    ),
+                                  ],
+                                )
+                              : form,
                         ),
+                        const VerticalDivider(width: 1),
+                        if (sidePreview)
+                          Expanded(
+                            flex: 9,
+                            child: _PreviewPane(
+                              printable: PrintableDocument.of(
+                                _cleaned(draft),
+                                _business,
+                              ),
+                              onTemplate: (template) => _change(
+                                draft.copyWith(templateId: template.name),
+                              ),
+                              onClose: _preview,
+                            ),
+                          )
+                        else
+                          SizedBox(
+                            width: 360,
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.all(16),
+                              child: _Summary(totals: totals, document: draft),
+                            ),
+                          ),
                       ],
                     )
                   : form,
@@ -346,6 +424,117 @@ class _DocumentEditorPageState extends State<DocumentEditorPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Taxes and the total, kept in view under the form while the preview
+/// takes the side panel.
+class _TotalsBar extends StatelessWidget {
+  const _TotalsBar({required this.totals, required this.placeOfSupply});
+
+  final DocumentTotals totals;
+  final String? placeOfSupply;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final stateTax = IndianState.byCode(placeOfSupply)?.stateTaxLabel ?? 'SGST';
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+
+    Widget amount(String label, int paise) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: muted),
+        const SizedBox(width: 6),
+        Text(Money.format(paise), style: theme.textTheme.bodyMedium),
+      ],
+    );
+
+    return Material(
+      color: theme.colorScheme.surfaceContainer,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Wrap(
+                spacing: 20,
+                runSpacing: 4,
+                children: [
+                  amount(
+                    totals.mode == TaxMode.none ? 'Amount' : 'Taxable value',
+                    totals.taxable,
+                  ),
+                  if (totals.mode == TaxMode.intraState) ...[
+                    amount('CGST', totals.cgst),
+                    amount(stateTax, totals.sgst),
+                  ],
+                  if (totals.mode == TaxMode.interState)
+                    amount('IGST', totals.igst),
+                  if (totals.roundOff != 0)
+                    amount('Round off', totals.roundOff),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            Text('Total', style: muted),
+            const SizedBox(width: 8),
+            Text(
+              Money.format(totals.grandTotal),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The live PDF beside the form, with its template.
+class _PreviewPane extends StatelessWidget {
+  const _PreviewPane({
+    required this.printable,
+    required this.onTemplate,
+    required this.onClose,
+  });
+
+  final PrintableDocument printable;
+  final ValueChanged<PdfTemplate> onTemplate;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Preview · ${printable.template.label}',
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+              TemplateMenu(current: printable.template, onSelected: onTemplate),
+              IconButton(
+                tooltip: 'Hide preview',
+                icon: const Icon(Icons.close),
+                onPressed: onClose,
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(child: DocumentPdfPreview(printable: printable)),
+      ],
     );
   }
 }

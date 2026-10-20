@@ -5,6 +5,7 @@ import 'package:invoice_generator/app/router.dart';
 import 'package:invoice_generator/app/theme.dart';
 import 'package:invoice_generator/core/data/address.dart';
 import 'package:invoice_generator/core/database/app_database.dart';
+import 'package:invoice_generator/core/services/file_export_service.dart';
 import 'package:invoice_generator/core/session/session_controller.dart';
 import 'package:invoice_generator/features/auth/domain/entities/user_entity.dart';
 import 'package:invoice_generator/features/auth/presentation/controller/auth_controller.dart';
@@ -52,10 +53,13 @@ class AppHarness {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
+    // A test that failed before closing leaves its services behind.
+    JustDi.reset();
     final auth = buildController(MockAuthRepository());
     late SessionController session;
     await tester.runAsync(() async {
       JustDi.registerSingleton(auth);
+      JustDi.registerSingleton(FileExportService());
       session = SessionController(
         auth: auth,
         remote: FakeRemoteStore(),

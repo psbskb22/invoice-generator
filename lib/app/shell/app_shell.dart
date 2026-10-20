@@ -21,6 +21,17 @@ class AppShell extends StatelessWidget {
 
   static const newInvoicePath = '/invoices/new';
 
+  static final _documentPath = RegExp(
+    r'^/(invoices|quotes|credit-notes)/([^/]+)$',
+  );
+
+  /// The PDF page for the document open at [location], if any.
+  static String? pdfPathFor(String location) {
+    final match = _documentPath.firstMatch(location);
+    if (match == null || match[2] == 'new') return null;
+    return '$location/pdf';
+  }
+
   @override
   Widget build(BuildContext context) {
     final current = AppDestination.forLocation(location);
@@ -32,11 +43,19 @@ class AppShell extends StatelessWidget {
     };
 
     void newInvoice() => context.go(newInvoicePath);
+    // On an open document, Ctrl+P shows its PDF (where Ctrl+P prints).
+    final pdf = pdfPathFor(location);
+    void showPdf() {
+      if (pdf != null) context.go(pdf);
+    }
+
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyN, control: true):
             newInvoice,
         const SingleActivator(LogicalKeyboardKey.keyN, meta: true): newInvoice,
+        const SingleActivator(LogicalKeyboardKey.keyP, control: true): showPdf,
+        const SingleActivator(LogicalKeyboardKey.keyP, meta: true): showPdf,
       },
       child: Focus(autofocus: true, child: shell),
     );

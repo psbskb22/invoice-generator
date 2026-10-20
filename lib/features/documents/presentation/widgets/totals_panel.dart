@@ -53,7 +53,10 @@ class TotalsPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (totals.discount > 0) ...[
-          row('Subtotal', totals.gross),
+          row(
+            totals.pricesIncludeTax ? 'Subtotal incl. GST' : 'Subtotal',
+            totals.gross,
+          ),
           row('Discount', -totals.discount),
         ],
         row(

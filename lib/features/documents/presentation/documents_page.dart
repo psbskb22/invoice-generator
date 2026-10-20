@@ -10,7 +10,9 @@ import '../../../core/format/dates.dart';
 import '../../../core/format/money.dart';
 import '../data/document_repository.dart';
 import '../domain/document.dart';
+import '../pdf/printable_document.dart';
 import 'document_routes.dart';
+import 'pdf/pdf_actions.dart';
 import 'widgets/document_status_chip.dart';
 import 'widgets/document_view.dart';
 
@@ -337,6 +339,11 @@ class _DocumentDetailState extends State<DocumentDetail> {
               document.number ?? 'Draft ${widget.type.label.toLowerCase()}',
             ),
             actions: [
+              IconButton(
+                tooltip: 'View PDF (Ctrl+P)',
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                onPressed: () => context.go('$_base/${document.id}/pdf'),
+              ),
               if (document.isDraft) ...[
                 IconButton(
                   tooltip: 'Edit',
@@ -353,12 +360,26 @@ class _DocumentDetailState extends State<DocumentDetail> {
               ],
               PopupMenuButton<String>(
                 onSelected: (action) => switch (action) {
+                  'print' => PdfActions.print(
+                    context,
+                    PrintableDocument.of(document, currentBusiness()),
+                  ),
+                  'export' => PdfActions.export(
+                    context,
+                    PrintableDocument.of(document, currentBusiness()),
+                  ),
                   'duplicate' => _duplicate(document),
                   'void' => _void(document),
                   'delete' => _delete(document),
                   _ => null,
                 },
                 itemBuilder: (context) => [
+                  const PopupMenuItem(value: 'print', child: Text('Print')),
+                  PopupMenuItem(
+                    value: 'export',
+                    child: Text(PdfActions.exportLabel),
+                  ),
+                  const PopupMenuDivider(),
                   const PopupMenuItem(
                     value: 'duplicate',
                     child: Text('Duplicate'),

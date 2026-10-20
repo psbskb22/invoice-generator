@@ -1,0 +1,157 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:just_signals/just_signals.dart';
+
+import '../../../../app/session_access.dart';
+import '../../../../app/widgets/common.dart';
+import '../../../../app/widgets/live_query.dart';
+import '../../../../core/layout/window_size.dart';
+import '../../data/document_repository.dart';
+import '../../domain/document.dart';
+import '../../pdf/pdf_template.dart';
+import '../../pdf/printable_document.dart';
+import '../document_routes.dart';
+import 'document_pdf_preview.dart';
+import 'pdf_actions.dart';
+
+/// A document as its customer will see it, with print, share or save, and
+/// a choice of template.
+class DocumentPdfPage extends StatefulWidget {
+  const DocumentPdfPage({super.key, required this.type, required this.id});
+
+  final DocumentType type;
+  final String id;
+
+  @override
+  State<DocumentPdfPage> createState() => _DocumentPdfPageState();
+}
+
+class _DocumentPdfPageState extends State<DocumentPdfPage> {
+  final _repository = sessionGet<DocumentRepository>();
+  late final _query = LiveQuery(
+    () async => (await _repository.byId(widget.id),),
+    triggers: [_repository.revision],
+  );
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  void _close() => context.go('${widget.type.path}/${widget.id}');
+
+  Future<void> _useTemplate(Document document, PdfTemplate template) =>
+      _repository.save(
+        document.copyWith(templateId: template.name),
+        currentBusiness(),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return SignalBuilder<(Document?,)?>(
+      signal: _query.data,
+      builder: (context, loaded, _) {
+        final document = loaded?.$1;
+        if (document == null) {
+          return Scaffold(
+            appBar: AppBar(leading: BackButton(onPressed: _close)),
+            body: loaded == null
+                ? const Center(child: CircularProgressIndicator())
+                : EmptyState(
+                    icon: Icons.search_off,
+                    title:
+                        'This ${widget.type.label.toLowerCase()} no longer exists.',
+                  ),
+          );
+        }
+
+        final printable = PrintableDocument.of(document, currentBusiness());
+        final compact = WindowSize.of(context).isCompact;
+        void print() => PdfActions.print(context, printable);
+        void export() => PdfActions.export(context, printable);
+
+        return CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.keyP, control: true):
+                print,
+            const SingleActivator(LogicalKeyboardKey.keyP, meta: true): print,
+            const SingleActivator(LogicalKeyboardKey.escape): _close,
+          },
+          child: Focus(
+            autofocus: true,
+            child: Scaffold(
+              appBar: AppBar(
+                leading: BackButton(onPressed: _close),
+                title: Text(printable.jobName),
+                actions: [
+                  TemplateMenu(
+                    current: printable.template,
+                    onSelected: (template) => _useTemplate(document, template),
+                  ),
+                  IconButton(
+                    tooltip: 'Print (Ctrl+P)',
+                    icon: const Icon(Icons.print_outlined),
+                    onPressed: print,
+                  ),
+                  if (compact)
+                    IconButton(
+                      tooltip: PdfActions.exportLabel,
+                      icon: Icon(PdfActions.exportIcon),
+                      onPressed: export,
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: FilledButton.icon(
+                        onPressed: export,
+                        icon: Icon(PdfActions.exportIcon),
+                        label: Text(PdfActions.exportLabel),
+                      ),
+                    ),
+                  const SizedBox(width: 12),
+                ],
+              ),
+              body: DocumentPdfPreview(printable: printable),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Picks the PDF template.
+class TemplateMenu extends StatelessWidget {
+  const TemplateMenu({
+    super.key,
+    required this.current,
+    required this.onSelected,
+  });
+
+  final PdfTemplate current;
+  final ValueChanged<PdfTemplate> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<PdfTemplate>(
+      tooltip: 'Template: ${current.label}',
+      icon: const Icon(Icons.style_outlined),
+      initialValue: current,
+      onSelected: onSelected,
+      itemBuilder: (context) => [
+        for (final template in PdfTemplate.values)
+          CheckedPopupMenuItem(
+            value: template,
+            checked: template == current,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(template.label),
+              subtitle: Text(template.description),
+            ),
+          ),
+      ],
+    );
+  }
+}

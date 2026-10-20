@@ -15,6 +15,7 @@ import '../features/documents/domain/document.dart';
 import '../features/documents/presentation/document_routes.dart';
 import '../features/documents/presentation/documents_page.dart';
 import '../features/documents/presentation/editor/document_editor_page.dart';
+import '../features/documents/presentation/pdf/document_pdf_page.dart';
 import '../features/items/presentation/items_page.dart';
 import 'shell/app_destination.dart';
 import 'shell/app_shell.dart';
@@ -226,6 +227,13 @@ GoRoute _documentRoutes(DocumentType type) => GoRoute(
               type: type,
               id: state.pathParameters['id'],
             ),
+          ),
+        ),
+        GoRoute(
+          path: 'pdf',
+          pageBuilder: (context, state) => MaterialPage(
+            key: state.pageKey,
+            child: DocumentPdfPage(type: type, id: state.pathParameters['id']!),
           ),
         ),
       ],

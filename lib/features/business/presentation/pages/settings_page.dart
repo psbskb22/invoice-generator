@@ -7,9 +7,14 @@ import '../../../../app/widgets/common.dart';
 import '../../../../app/widgets/fields.dart';
 import '../../../../core/data/address.dart';
 import '../../../../core/gst/gstin.dart';
+import '../../../../core/payments/upi.dart';
 import '../../../../core/session/session_controller.dart';
 import '../../../auth/presentation/controller/auth_controller.dart';
 import '../../../documents/domain/document_numbering.dart';
+import '../../../documents/pdf/pdf_template.dart';
+import '../../../documents/pdf/printable_document.dart';
+import '../../../documents/pdf/sample_document.dart';
+import '../../../documents/presentation/pdf/document_pdf_preview.dart';
 import '../../domain/business.dart';
 
 /// Business profile, numbering, invoice defaults and the account.
@@ -78,6 +83,10 @@ class _BusinessFormState extends State<_BusinessForm> {
   late GstRegistration _registration = _b.registration;
   late String _stateCode = _b.stateCode;
   late int _digits = _b.numbering.digits;
+  late PdfTemplate _template = PdfTemplate.byId(_b.templateId);
+
+  /// `null` until a colour is picked: the template's own colour.
+  late int? _accent = _b.accentColor;
   bool _saving = false;
 
   @override
@@ -96,14 +105,24 @@ class _BusinessFormState extends State<_BusinessForm> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
+    _b = _fromForm();
+    await JustDi.get<SessionController>().updateBusiness(_b);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    showMessage(context, 'Business details saved');
+  }
+
+  /// The business as the form has it now. Required fields left empty keep
+  /// their saved value; [_save] validates first.
+  Business _fromForm() {
     final gstin = _text('gstin') == null
         ? null
         : Gstin.normalize(_text('gstin')!);
-    _b = Business(
+    return Business(
       id: _b.id,
       ownerUid: _b.ownerUid,
       createdAt: _b.createdAt,
-      legalName: _text('legalName')!,
+      legalName: _text('legalName') ?? _b.legalName,
       tradeName: _text('tradeName'),
       gstin: _registration == GstRegistration.unregistered ? null : gstin,
       registration: _registration,
@@ -132,20 +151,38 @@ class _BusinessFormState extends State<_BusinessForm> {
       defaultDueDays: int.tryParse(_fields['dueDays']!.text.trim()) ?? 15,
       defaultNotes: _text('notes'),
       defaultTerms: _text('terms'),
-      templateId: _b.templateId,
-      accentColor: _b.accentColor,
+      templateId: _template.name,
+      accentColor: _accent,
       numbering: NumberingSettings(
-        invoicePrefix: _text('invoicePrefix')!,
-        quotePrefix: _text('quotePrefix')!,
-        creditNotePrefix: _text('creditNotePrefix')!,
-        receiptPrefix: _text('receiptPrefix')!,
+        invoicePrefix: _text('invoicePrefix') ?? _b.numbering.invoicePrefix,
+        quotePrefix: _text('quotePrefix') ?? _b.numbering.quotePrefix,
+        creditNotePrefix:
+            _text('creditNotePrefix') ?? _b.numbering.creditNotePrefix,
+        receiptPrefix: _text('receiptPrefix') ?? _b.numbering.receiptPrefix,
         digits: _digits,
       ),
     );
-    await JustDi.get<SessionController>().updateBusiness(_b);
-    if (!mounted) return;
-    setState(() => _saving = false);
-    showMessage(context, 'Business details saved');
+  }
+
+  /// A sample invoice in the chosen template and colour, with the details
+  /// as typed so far.
+  void _previewDesign() {
+    final business = _fromForm();
+    final printable = PrintableDocument.of(
+      sampleInvoice(business),
+      business,
+      template: _template,
+    );
+    showResponsiveDialog<void>(
+      context,
+      builder: (context) => Scaffold(
+        appBar: AppBar(
+          leading: const CloseButton(),
+          title: Text('${_template.label} template'),
+        ),
+        body: DocumentPdfPreview(printable: printable),
+      ),
+    );
   }
 
   Widget _field(
@@ -360,9 +397,7 @@ class _BusinessFormState extends State<_BusinessForm> {
                           'Shown as a QR code on invoices, e.g. acme@okicici',
                       validator: (v) {
                         final upi = v?.trim() ?? '';
-                        return upi.isEmpty ||
-                                RegExp(r'^[\w.\-]{2,}@[A-Za-z]{2,}$')
-                                    .hasMatch(upi)
+                        return upi.isEmpty || Upi.isValidId(upi)
                             ? null
                             : 'Looks like name@bank';
                       },
@@ -423,6 +458,15 @@ class _BusinessFormState extends State<_BusinessForm> {
                       maxLines: 3,
                     ),
                   ],
+                ),
+                gap,
+                _DesignSection(
+                  template: _template,
+                  accent: _accent ?? _template.defaultAccent,
+                  onTemplate: (template) =>
+                      setState(() => _template = template),
+                  onAccent: (accent) => setState(() => _accent = accent),
+                  onPreview: _previewDesign,
                 ),
                 gap,
                 SectionCard(
@@ -494,6 +538,121 @@ class _BusinessFormState extends State<_BusinessForm> {
                 const SizedBox(height: 32),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Template and accent colour for PDFs.
+class _DesignSection extends StatelessWidget {
+  const _DesignSection({
+    required this.template,
+    required this.accent,
+    required this.onTemplate,
+    required this.onAccent,
+    required this.onPreview,
+  });
+
+  final PdfTemplate template;
+  final int accent;
+  final ValueChanged<PdfTemplate> onTemplate;
+  final ValueChanged<int> onAccent;
+  final VoidCallback onPreview;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SectionCard(
+      title: 'Invoice design',
+      children: [
+        Text('Template', style: theme.textTheme.labelLarge),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final option in PdfTemplate.values)
+              ChoiceChip(
+                label: Text(option.label),
+                selected: option == template,
+                onSelected: (_) => onTemplate(option),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(template.description, style: theme.textTheme.bodySmall),
+        const SizedBox(height: 16),
+        Text('Colour', style: theme.textTheme.labelLarge),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final MapEntry(key: color, value: name)
+                in PdfTemplate.accents.entries)
+              _Swatch(
+                color: Color(color),
+                name: name,
+                selected: color == accent,
+                onTap: () => onAccent(color),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: onPreview,
+            icon: const Icon(Icons.preview_outlined),
+            label: const Text('Preview'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Swatch extends StatelessWidget {
+  const _Swatch({
+    required this.color,
+    required this.name,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Color color;
+  final String name;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final outline = Theme.of(context).colorScheme.onSurface;
+    return Tooltip(
+      message: name,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: name,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 22,
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: selected ? outline : Colors.transparent,
+                width: 2,
+              ),
+            ),
+            child: selected
+                ? const Icon(Icons.check, color: Colors.white, size: 20)
+                : null,
           ),
         ),
       ),
