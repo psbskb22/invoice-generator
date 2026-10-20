@@ -3,6 +3,7 @@ import 'package:just_di/just_di.dart';
 import 'package:just_firebase/just_firebase.dart'
     show FirebaseManager, JustFirebaseConfig;
 import 'package:just_signals/just_signals.dart';
+import 'package:just_storage/just_storage.dart';
 
 import 'core/di/injection_container.dart' as di;
 import 'features/auth/presentation/controller/auth_controller.dart';
@@ -13,6 +14,9 @@ import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // One encrypted store for the whole app: separate instances over the same
+  // file overwrite each other's keys.
+  final secureStorage = await JustStorage.encrypted();
   await FirebaseManager().initialize(
     options: DefaultFirebaseOptions.currentPlatform,
     // The app uses neither; native Analytics collection is also switched off
@@ -21,8 +25,9 @@ void main() async {
       enableAnalytics: false,
       enableRemoteConfig: false,
     ),
+    secureStorage: secureStorage,
   );
-  await di.init();
+  await di.init(secureStorage: secureStorage);
   runApp(const MyApp());
 }
 

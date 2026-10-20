@@ -37,11 +37,11 @@ import '../../features/invoice/domain/repositories/invoice_repository.dart';
 import '../../features/invoice/domain/usecases/create_invoice.dart';
 import '../../features/invoice/domain/usecases/get_invoices.dart';
 
-/// Registers every dependency. Call after [FirebaseManager.initialize].
-Future<void> init() async {
+/// Registers every dependency. Call after [FirebaseManager.initialize], with
+/// the same [secureStorage] instance passed to it.
+Future<void> init({required JustSecureStorage secureStorage}) async {
   // External
-  final secureStorage = await JustStorage.encrypted();
-  JustDi.registerLazySingleton<JustSecureStorage>(() => secureStorage);
+  JustDi.registerSingleton<JustSecureStorage>(secureStorage);
   JustDi.registerLazySingleton(() => InternetConnection());
   JustDi.registerLazySingleton(() => FirebaseManager().auth);
   JustDi.registerLazySingleton(() => FirebaseManager().firestore);
