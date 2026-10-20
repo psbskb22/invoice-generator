@@ -4,6 +4,7 @@ import '../../../../core/error/failures.dart';
 import '../../../../core/usecases/usecase.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/usecases/get_current_user.dart';
+import '../../domain/usecases/reset_password.dart';
 import '../../domain/usecases/sign_in_with_email_and_password.dart';
 import '../../domain/usecases/sign_in_with_google.dart';
 import '../../domain/usecases/sign_out.dart';
@@ -17,6 +18,7 @@ class AuthController {
   final SignInWithGoogle _signInWithGoogle;
   final SignOut _signOut;
   final GetCurrentUser _getCurrentUser;
+  final ResetPassword _resetPassword;
 
   AuthController({
     required this._signInWithEmailAndPassword,
@@ -24,6 +26,7 @@ class AuthController {
     required this._signInWithGoogle,
     required this._signOut,
     required this._getCurrentUser,
+    required this._resetPassword,
     required this.googleSignInAvailable,
   });
 
@@ -75,6 +78,13 @@ class AuthController {
       (failure) => AuthError(failure.message),
       (_) => const Unauthenticated(),
     );
+  }
+
+  /// Sends a password-reset email. Returns the error message, or `null` on
+  /// success. Leaves [state] untouched: the user is still signed out.
+  Future<String?> resetPassword(String email) async {
+    final result = await _resetPassword(ResetPasswordParams(email));
+    return result.fold((failure) => failure.message, (_) => null);
   }
 
   Future<void> checkAuthStatus() async {

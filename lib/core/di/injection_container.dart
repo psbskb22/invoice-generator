@@ -14,6 +14,7 @@ import '../../features/auth/data/datasources/auth_remote_data_source.dart';
 import '../../features/auth/data/repositories/auth_repository_impl.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/domain/usecases/get_current_user.dart';
+import '../../features/auth/domain/usecases/reset_password.dart';
 import '../../features/auth/domain/usecases/sign_in_with_email_and_password.dart';
 import '../../features/auth/domain/usecases/sign_in_with_google.dart';
 import '../../features/auth/domain/usecases/sign_out.dart';
@@ -83,6 +84,7 @@ Future<void> init({required JustSecureStorage secureStorage}) async {
   JustDi.registerLazySingleton(() => SignInWithGoogle(JustDi.get()));
   JustDi.registerLazySingleton(() => SignOut(JustDi.get()));
   JustDi.registerLazySingleton(() => GetCurrentUser(JustDi.get()));
+  JustDi.registerLazySingleton(() => ResetPassword(JustDi.get()));
 
   // Controller — one session for the whole app
   JustDi.registerLazySingleton(
@@ -92,6 +94,7 @@ Future<void> init({required JustSecureStorage secureStorage}) async {
       signInWithGoogle: JustDi.get(),
       signOut: JustDi.get(),
       getCurrentUser: JustDi.get(),
+      resetPassword: JustDi.get(),
       googleSignInAvailable: FirebaseManager().auth.supportsGoogleSignIn,
     ),
     dispose: (controller) => controller.dispose(),

@@ -29,14 +29,14 @@ void main() {
   Future<void> signIn(WidgetTester tester) async {
     await tester.enterText(find.byType(TextFormField).at(0), 'test@example.com');
     await tester.enterText(find.byType(TextFormField).at(1), 'secret123');
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
   }
 
   testWidgets('offers Google sign-in only where it is available', (
     tester,
   ) async {
     await pumpLoginPage(tester);
-    expect(find.text('Sign in with Google'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
 
     JustDi.reset();
     JustDi.registerSingleton(
@@ -44,7 +44,7 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox());
     await pumpLoginPage(tester);
-    expect(find.text('Sign in with Google'), findsNothing);
+    expect(find.text('Continue with Google'), findsNothing);
   });
 
   testWidgets('shows a spinner while signing in', (tester) async {

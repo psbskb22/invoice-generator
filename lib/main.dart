@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
+import 'package:go_router/go_router.dart';
 import 'package:just_di/just_di.dart';
 import 'package:just_firebase/just_firebase.dart'
     show FirebaseManager, JustFirebaseConfig;
-import 'package:just_signals/just_signals.dart';
 import 'package:just_storage/just_storage.dart';
 
+import 'app/router.dart';
+import 'app/theme.dart';
 import 'core/di/injection_container.dart' as di;
 import 'features/auth/presentation/controller/auth_controller.dart';
-import 'features/auth/presentation/controller/auth_state.dart';
-import 'features/auth/presentation/pages/login_page.dart';
-import 'pages/home_page.dart';
 import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Real paths on the web (/invoices/42), not hash URLs (/#/invoices/42).
+  usePathUrlStrategy();
   // One encrypted store for the whole app: separate instances over the same
   // file overwrite each other's keys.
   final secureStorage = await JustStorage.encrypted();
@@ -40,6 +42,7 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   final _auth = JustDi.get<AuthController>();
+  late final GoRouter _router = createRouter(_auth);
 
   @override
   void initState() {
@@ -48,32 +51,20 @@ class _MyAppState extends State<MyApp> {
   }
 
   @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'Invoice Generator',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFDDA109),
-          primary: const Color(0xFFDDA109),
-          secondary: const Color(0xFFE1B64A),
-        ),
-        useMaterial3: true,
-      ),
-      home: SignalBuilder<AuthState>(
-        signal: _auth.state,
-        builder: (context, state, _) {
-          if (state is AuthLoading || state is AuthInitial) {
-            return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
-            );
-          } else if (state is Authenticated) {
-            return const HomePage();
-          } else {
-            return const LoginPage();
-          }
-        },
-      ),
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: ThemeMode.system,
+      routerConfig: _router,
     );
   }
 }

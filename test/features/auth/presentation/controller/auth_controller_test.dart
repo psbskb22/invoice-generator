@@ -4,6 +4,7 @@ import 'package:invoice_generator/core/error/failures.dart';
 import 'package:invoice_generator/features/auth/domain/entities/user_entity.dart';
 import 'package:invoice_generator/features/auth/domain/repositories/auth_repository.dart';
 import 'package:invoice_generator/features/auth/domain/usecases/get_current_user.dart';
+import 'package:invoice_generator/features/auth/domain/usecases/reset_password.dart';
 import 'package:invoice_generator/features/auth/domain/usecases/sign_in_with_email_and_password.dart';
 import 'package:invoice_generator/features/auth/domain/usecases/sign_in_with_google.dart';
 import 'package:invoice_generator/features/auth/domain/usecases/sign_out.dart';
@@ -24,6 +25,7 @@ AuthController buildController(
     signInWithGoogle: SignInWithGoogle(repository),
     signOut: SignOut(repository),
     getCurrentUser: GetCurrentUser(repository),
+    resetPassword: ResetPassword(repository),
     googleSignInAvailable: googleSignInAvailable,
   );
 }
