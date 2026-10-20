@@ -2,6 +2,8 @@
 
 Status: **approved** (2026-10-20). Linux is deferred; everything else is in scope.
 
+Progress: phases 0–4 are done (2026-10-21). Where the build differs from this plan, the plan has been updated and the change is marked *Changed*.
+
 ## 1. Decisions so far
 
 | Topic | Decision |
@@ -52,13 +54,12 @@ Same layers as today: `domain` (entities, use cases), `data` (repositories, data
     documents/{id}                   invoices, quotes, credit notes (type field)
     payments/{id}                    payments; each gets a receipt number
     recurring/{id}                   recurring invoice profiles
-    counters/{seriesId}              number series per type and financial year
   ```
   Security rules (`firestore.rules`, `storage.rules`, added to the repo) only let the business owner read or write its tree. The layout is ready for team members later.
 - **Files.** Logo, signature and attachments live in Storage under `businesses/{id}/…`, with bytes cached locally so PDFs render offline.
 - **Invoice numbers.** GST requires numbers that are consecutive, unique per financial year and at most 16 characters.
-  - Online: the number comes from a Firestore transaction on the series counter.
-  - Offline: the next local number is used, and sync flags any clash for you to resolve. A clash needs two devices issuing offline at the same time.
+  - *Changed:* the next number follows the highest one among the documents on the device, which sync keeps current from other devices. Issuing works the same online and offline, with no Firestore transaction or `counters` collection.
+  - Two devices issuing offline at the same time can pick the same number. The invoices list flags any clash; void one and issue it again to renumber it.
   - Drafts get no number until issued.
 - **Routing.** go_router, with a URL for every screen (for example `/invoices/<id>`), so web gets deep links and the back button works.
 - **Exports** produce bytes in memory; a small platform layer saves or shares them (no `dart:io` in shared code, which also fixes today's web crash).
@@ -141,7 +142,7 @@ Layouts follow Material 3 window-size classes:
 
 - Two or three templates (Classic, Modern, Compact), all GST-compliant.
 - Embedded Noto Sans font, so ₹ and Indian names render. The current built-in fonts have no ₹ glyph.
-- Logo, accent colour, signature image.
+- Accent colour. *Changed:* logo and signature images wait until Firebase Storage is set up; v1 PDFs leave space to sign by hand.
 - **UPI QR** on the invoice (`upi://pay?pa=…&pn=…&am=…&cu=INR&tn=<number>`) plus bank details.
 - Print on every platform. Share sheet on mobile, save dialog on desktop, download on web.
 - **Reminders without a backend:**

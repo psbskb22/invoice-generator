@@ -27,7 +27,7 @@ service cloud.firestore {
       // Deletions are tombstones (deletedAt), never real deletes.
       allow delete: if false;
 
-      // Customers, items, documents, payments, recurring profiles, counters.
+      // Customers, items, documents, payments, recurring profiles.
       match /{collection}/{recordId} {
         allow read: if ownsBusiness(businessId);
         allow create, update: if ownsBusiness(businessId)

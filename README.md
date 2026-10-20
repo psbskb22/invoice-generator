@@ -1,52 +1,66 @@
 # Invoice Generator
 
-A professional Flutter application for generating and managing invoices with Firebase integration and local storage.
+GST invoicing for Indian businesses on Android, iOS, web, Windows and macOS. It works offline and syncs through Firebase.
 
 ## Features
 
 ### ✅ Implemented
-- **Authentication**
-  - Email/Password authentication
-  - Google Sign-In
-  - User session management
-  
-- **Clean Architecture**
-  - Separation of concerns (Domain, Data, Presentation layers)
-  - Dependency injection using just_di
-  - Signal-based state management with just_signals
+- **Every platform, every window size**
+  - Android, iOS, web, Windows and macOS (Linux is planned)
+  - Bottom bar on phones, a rail on tablets, a sidebar on desktop; lists
+    and details side by side on wide screens
+  - Light and dark themes that follow the system
+  - Shortcuts: Ctrl+N new invoice, Ctrl+S save, Ctrl+Enter issue,
+    Ctrl+P preview or print, Esc close
+- **Offline first**
+  - Each account's data lives in a local just_database and syncs with
+    Firestore when online; the last edit wins
+- **Sign-in**
+  - Email and password everywhere; Google on Android, iOS, macOS and web
+- **GST invoicing**
+  - Business profile: GSTIN (checked, sets the state), registration type,
+    PAN, address, bank and UPI details
+  - Customers (B2B with GSTIN, or B2C) and an item catalog with HSN/SAC codes
+  - Invoices from draft to issued, numbered `INV/2026-27/0001` per financial
+    year; void, duplicate
+  - CGST + SGST (or UTGST) within a state, IGST between states; the GST
+    slabs in force since September 2025; tax-inclusive prices; reverse
+    charge; bills of supply for composition and unregistered businesses;
+    round-off; amounts in words with lakh and crore
+- **PDF**
+  - Classic, Modern and Compact templates with the fields a tax invoice
+    must show, in the business's accent colour
+  - A UPI QR code for the amount due, plus bank details
+  - Live preview beside the editor on desktop
+  - Print on every platform; share on phones, save on desktop, download on
+    the web
 
-- **Modern UI**
-  - Material Design 3
-  - Custom color scheme (Primary: #DDA109, Secondary: #E1B64A)
-  - Responsive layouts
-
-### 🚧 In Progress
-- Company configuration (name, logo, GST number)
-- Invoice management (create, edit, list, view)
-- Local storage with just_database
-- PDF and Excel export functionality
-- Comprehensive test coverage
+### 🚧 Next
+See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md):
+payments and receipts, reminders, quotes, credit notes, recurring invoices,
+dashboard and reports, Windows Google sign-in.
 
 ## Architecture
 
-This project follows **Clean Architecture** principles with three main layers:
+Clean Architecture layers (domain, data, presentation) per feature:
 
 ```
 lib/
-├── core/                    # Core utilities and constants
-│   ├── constants/          # App-wide constants
-│   ├── di/                 # Dependency injection
-│   ├── error/              # Error handling
-│   ├── network/            # Network utilities
-│   └── usecases/           # Base use case classes
-├── features/               # Feature modules
-│   ├── auth/              # Authentication feature
-│   │   ├── data/          # Data sources and models
-│   │   ├── domain/        # Entities, repositories, use cases
-│   │   └── presentation/  # UI (controllers, pages, widgets)
-│   ├── company_config/    # Company configuration (coming soon)
-│   └── invoice/           # Invoice management (coming soon)
-└── pages/                 # Shared pages
+├── app/                    # Router, adaptive shell, theme, shared widgets
+├── core/
+│   ├── data/               # Local stores and syncable records
+│   ├── database/           # just_database schema
+│   ├── format/             # Money, dates, amounts in words
+│   ├── gst/                # GST maths, rates, GSTIN, states, financial year
+│   ├── payments/           # UPI links
+│   ├── session/            # Per-user session: database, sync, services
+│   └── sync/               # Sync engine and Firestore remote store
+└── features/
+    ├── auth/
+    ├── business/           # Business setup and settings
+    ├── customers/
+    ├── items/
+    └── documents/          # Invoices: data, domain, pdf, presentation
 ```
 
 ## Tech Stack
@@ -58,7 +72,8 @@ lib/
 - **Secure Storage**: just_storage
 - **Dependency Injection**: just_di
 - **Functional Programming**: Dartz
-- **PDF Generation**: syncfusion_flutter_pdf
+- **Routing**: go_router
+- **PDF**: pdf and printing, with Noto Sans bundled for ₹
 - **Excel Generation**: syncfusion_flutter_xlsio
 
 ## Getting Started
@@ -113,20 +128,8 @@ dart format .
 
 ## Project Status
 
-This is an active development project. The following features are planned:
-
-- [ ] Company profile management
-- [ ] Invoice creation and editing
-- [ ] Customer management
-- [ ] Product/Service catalog
-- [ ] Tax calculations
-- [ ] PDF invoice export
-- [ ] Excel report export
-- [ ] Cloud sync with Firestore
-- [ ] Offline mode with just_database
-- [ ] Invoice templates
-- [ ] Payment tracking
-- [ ] Analytics dashboard
+Under active development; [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
+has the plan and the phases.
 
 ## Contributing
 
