@@ -8,6 +8,7 @@ import '../../../../app/widgets/common.dart';
 import '../../../../app/widgets/live_query.dart';
 import '../../../../core/layout/window_size.dart';
 import '../../../payments/data/payment_repository.dart';
+import '../../../payments/domain/invoice_balance.dart';
 import '../../data/document_repository.dart';
 import '../../domain/document.dart';
 import '../../pdf/pdf_template.dart';
@@ -32,10 +33,22 @@ class _DocumentPdfPageState extends State<DocumentPdfPage> {
   final _repository = sessionGet<DocumentRepository>();
   final _payments = sessionGet<PaymentRepository>();
   late final _query = LiveQuery(
-    () async =>
-        (await _repository.byId(widget.id), await _payments.paidFor(widget.id)),
+    _load,
     triggers: [_repository.revision, _payments.revision],
   );
+
+  /// The document, what is paid and credited on it, and for a credit note
+  /// the invoice it is against.
+  Future<(Document?, InvoiceBalance?, Document?)> _load() async {
+    final document = await _repository.byId(widget.id);
+    if (document == null) return (null, null, null);
+    final relatedId = document.relatedId;
+    return (
+      document,
+      await _payments.balanceOf(document),
+      relatedId == null ? null : await _repository.byId(relatedId),
+    );
+  }
 
   @override
   void dispose() {
@@ -53,7 +66,7 @@ class _DocumentPdfPageState extends State<DocumentPdfPage> {
 
   @override
   Widget build(BuildContext context) {
-    return SignalBuilder<(Document?, int)?>(
+    return SignalBuilder<(Document?, InvoiceBalance?, Document?)?>(
       signal: _query.data,
       builder: (context, loaded, _) {
         final document = loaded?.$1;
@@ -73,7 +86,9 @@ class _DocumentPdfPageState extends State<DocumentPdfPage> {
         final printable = PrintableDocument.of(
           document,
           currentBusiness(),
-          paidPaise: loaded!.$2,
+          paidPaise: loaded!.$2?.paidPaise ?? 0,
+          creditedPaise: loaded.$2?.creditedPaise ?? 0,
+          related: document.type == DocumentType.creditNote ? loaded.$3 : null,
         );
         final compact = WindowSize.of(context).isCompact;
         void print() => PdfActions.print(context, printable);

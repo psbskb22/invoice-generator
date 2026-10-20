@@ -42,11 +42,18 @@ GST invoicing for Indian businesses on Android, iOS, web, Windows and macOS. It 
     PAID
   - Reminders through your own WhatsApp or email, or copied to paste
     anywhere
+- **Quotes, credit notes and recurring invoices**
+  - Quotes (`QT/`) can be marked accepted or declined, show when they have
+    expired, and turn into an invoice draft with the same lines
+  - Credit notes (`CN/`) are raised against an issued invoice, name it on
+    the PDF, cannot credit more than it has left, and reduce its balance
+  - Any invoice can repeat weekly, monthly, quarterly or yearly, as drafts
+    or issued automatically; invoices missed while the app was closed are
+    made when it next opens, once per run even across devices
 
 ### 🚧 Next
-See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md):
-quotes, credit notes, recurring invoices, dashboard and reports, Windows
-Google sign-in.
+See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): dashboard
+and reports, Windows Google sign-in.
 
 ## Architecture
 

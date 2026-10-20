@@ -22,7 +22,15 @@ class DocumentPdfPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = printable;
     return PdfPagesPreview(
-      content: (p.document, p.business, p.template, p.paidPaise, accent),
+      content: (
+        p.document,
+        p.business,
+        p.template,
+        p.paidPaise,
+        p.creditedPaise,
+        p.related,
+        accent,
+      ),
       build: () => DocumentPdf.build(p, accent: accent),
       label: p.jobName,
     );

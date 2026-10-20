@@ -13,19 +13,36 @@ import 'receipt_actions.dart';
 import 'record_payment_dialog.dart';
 import 'remind_button.dart';
 
-/// An issued invoice's payments: what is paid and due, recording a
-/// payment, reminding the customer, and the receipts.
+/// An issued invoice's payments and credit notes: what is paid, credited
+/// and due, recording a payment, reminding the customer, and the receipts.
 class InvoicePaymentsPanel extends StatelessWidget {
   const InvoicePaymentsPanel({
     super.key,
     required this.invoice,
     required this.payments,
+    this.creditNotes = const [],
   });
 
   final Document invoice;
 
   /// Payments against [invoice], newest first.
   final List<Payment> payments;
+
+  /// Credit notes against [invoice], drafts included.
+  final List<Document> creditNotes;
+
+  /// The balance of [invoice] given its payments and issued credit notes.
+  static InvoiceBalance balanceOf(
+    Document invoice,
+    List<Payment> payments,
+    List<Document> creditNotes,
+  ) => InvoiceBalance.of(
+    invoice,
+    paidPaise: payments.fold(0, (sum, p) => sum + p.amountPaise),
+    creditedPaise: creditNotes
+        .where((note) => note.status == DocumentStatus.issued)
+        .fold(0, (sum, note) => sum + note.totalPaise),
+  );
 
   Future<void> _record(BuildContext context) async {
     final payment = await showRecordPaymentDialog(context, invoice);
@@ -42,8 +59,7 @@ class InvoicePaymentsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<StatusColors>()!;
-    final paid = payments.fold(0, (sum, p) => sum + p.amountPaise);
-    final balance = InvoiceBalance.of(invoice, paidPaise: paid);
+    final balance = balanceOf(invoice, payments, creditNotes);
     final days = balance.daysOverdue(DateTime.now());
 
     Widget figure(String label, int paise, {Color? color}) => Column(
@@ -65,14 +81,16 @@ class InvoicePaymentsPanel extends StatelessWidget {
 
     return SectionCard(
       title: 'Payments',
-      trailing: DocumentStateChip(invoice, paidPaise: paid),
+      trailing: DocumentStateChip(invoice, balance: balance),
       children: [
         Wrap(
           spacing: 32,
           runSpacing: 12,
           children: [
             figure('Total', balance.totalPaise),
-            figure('Paid', paid),
+            figure('Paid', balance.paidPaise),
+            if (balance.creditedPaise > 0)
+              figure('Credited', balance.creditedPaise),
             figure(
               'Balance due',
               balance.balancePaise,
@@ -102,32 +120,42 @@ class InvoicePaymentsPanel extends StatelessWidget {
             ],
           ),
         ],
-        if (payments.isNotEmpty) ...[
+        if (payments.isNotEmpty || creditNotes.isNotEmpty)
           const Divider(height: 32),
-          for (final payment in payments)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(iconFor(payment.method)),
-              title: Text(Money.format(payment.amountPaise)),
-              subtitle: Text(
-                [
-                  payment.receiptNumber ?? 'Receipt',
-                  Dates.medium(payment.date),
-                  payment.method.label,
-                  ?payment.reference,
-                ].join(' · '),
-              ),
-              trailing: IconButton(
-                tooltip: 'Receipt PDF',
-                icon: const Icon(Icons.receipt_outlined),
-                onPressed: () => showReceiptPdf(
-                  context,
-                  receiptFor(payment, invoice, payments),
-                ),
-              ),
-              onTap: () => context.go('/payments/${payment.id}'),
+        for (final payment in payments)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(iconFor(payment.method)),
+            title: Text(Money.format(payment.amountPaise)),
+            subtitle: Text(
+              [
+                payment.receiptNumber ?? 'Receipt',
+                Dates.medium(payment.date),
+                payment.method.label,
+                ?payment.reference,
+              ].join(' · '),
             ),
-        ],
+            trailing: IconButton(
+              tooltip: 'Receipt PDF',
+              icon: const Icon(Icons.receipt_outlined),
+              onPressed: () => showReceiptPdf(
+                context,
+                receiptFor(payment, invoice, payments),
+              ),
+            ),
+            onTap: () => context.go('/payments/${payment.id}'),
+          ),
+        for (final note in creditNotes)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.assignment_return_outlined),
+            title: Text('Credit note ${Money.format(note.totalPaise)}'),
+            subtitle: Text(
+              '${note.number ?? 'Draft'} · ${Dates.medium(note.issueDate)}',
+            ),
+            trailing: DocumentStatusChip(note.status),
+            onTap: () => context.go('/credit-notes/${note.id}'),
+          ),
       ],
     );
   }

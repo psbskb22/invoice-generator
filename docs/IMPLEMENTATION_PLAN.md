@@ -2,7 +2,7 @@
 
 Status: **approved** (2026-10-20). Linux is deferred; everything else is in scope.
 
-Progress: phases 0–5 are done (2026-10-21). Where the build differs from this plan, the plan has been updated and the change is marked *Changed*.
+Progress: phases 0–6 are done (2026-10-21). Where the build differs from this plan, the plan has been updated and the change is marked *Changed*.
 
 ## 1. Decisions so far
 
@@ -132,7 +132,7 @@ Layouts follow Material 3 window-size classes:
 5. Quotes: same screens; one tap converts to an invoice.
 6. Credit notes: raised against an invoice; they reduce its balance.
 7. Payments and receipts: record a payment from any invoice; receipt PDF.
-8. Recurring invoices: profiles list and editor; due invoices are created when the app opens.
+8. Recurring invoices: profiles list and detail; due invoices are created when the app opens. *Changed:* a schedule is made from an existing invoice and copies its lines; changing the lines means repeating an updated invoice. A full template editor can follow.
 9. Customers: list, detail with their documents and payments, editor.
 10. Items catalog: list and editor.
 11. Reports: sales summary, receivables ageing, GST summary, Excel/CSV export.

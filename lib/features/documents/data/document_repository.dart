@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/data/json.dart';
 import '../../../core/data/local_store.dart';
 import '../../../core/database/sql.dart';
+import '../../../core/format/money.dart';
 import '../../../core/gst/financial_year.dart';
 import '../../../core/gst/gst_calculator.dart';
 import '../../business/domain/business.dart';
@@ -11,8 +12,27 @@ import '../../customers/domain/customer.dart';
 import '../domain/document.dart';
 import '../domain/document_numbering.dart';
 
+/// A document that cannot be issued as it stands, with a message to show.
+class IssueRejected implements Exception {
+  const IssueRejected(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Credit notes issued against invoices, which reduce what is owed.
+abstract interface class CreditLookup {
+  /// Total of the issued credit notes against [invoiceId].
+  Future<int> creditedFor(String invoiceId);
+
+  /// Credited per invoice, for invoices that have credit notes.
+  Future<Map<String, int>> creditedByInvoice();
+}
+
 /// Invoices, quotes and credit notes: drafts, issuing, numbering, totals.
-class DocumentRepository {
+class DocumentRepository implements CreditLookup {
   DocumentRepository(
     this._documents, {
     DateTime Function()? clock,
@@ -88,10 +108,14 @@ class DocumentRepository {
   }
 
   /// Numbers [document] with the next number in its series and saves it as
-  /// issued. Drafts only.
+  /// issued. Drafts only. Throws [IssueRejected] for a credit note that
+  /// would credit more than its invoice has left.
   Future<Document> issue(Document document, Business business) async {
     if (!document.isDraft) {
       throw StateError('Only drafts can be issued.');
+    }
+    if (document.type == DocumentType.creditNote) {
+      await _checkCredit(withTotals(document, business));
     }
     final financialYear = FinancialYear.of(document.issueDate);
     final prefix = DocumentNumbering.prefixFor(
@@ -169,6 +193,109 @@ class DocumentRepository {
       createdAt: _clock(),
       totalPaise: source.totalPaise,
     );
+  }
+
+  /// A draft credit note against [invoice]: same customer, place of supply
+  /// and lines, to be cut down to what is being credited.
+  Document creditNoteFor(Document invoice, Business business) {
+    final copy = duplicate(invoice, business, as: DocumentType.creditNote);
+    return Document(
+      id: copy.id,
+      type: DocumentType.creditNote,
+      issueDate: copy.issueDate,
+      customerId: invoice.customerId,
+      party: invoice.party,
+      placeOfSupply: invoice.placeOfSupply,
+      reverseCharge: invoice.reverseCharge,
+      pricesIncludeTax: invoice.pricesIncludeTax,
+      lines: copy.lines,
+      templateId: invoice.templateId,
+      relatedId: invoice.id,
+      createdAt: copy.createdAt,
+    );
+  }
+
+  Future<void> _checkCredit(Document creditNote) async {
+    final invoiceId = creditNote.relatedId;
+    final invoice = invoiceId == null ? null : await byId(invoiceId);
+    if (invoice == null) {
+      throw const IssueRejected(
+        'A credit note must be against one of your invoices.',
+      );
+    }
+    if (invoice.status != DocumentStatus.issued) {
+      throw IssueRejected(
+        'Invoice ${invoice.number ?? ''} is not issued, so it cannot be '
+        'credited.',
+      );
+    }
+    final left = invoice.totalPaise - await creditedFor(invoice.id);
+    if (creditNote.totalPaise > left) {
+      throw IssueRejected(
+        'That is more than the ${Money.format(left < 0 ? 0 : left)} left to '
+        'credit on ${invoice.number}.',
+      );
+    }
+  }
+
+  @override
+  Future<int> creditedFor(String invoiceId) async {
+    var credited = 0;
+    for (final note in await _documents.find(
+      where:
+          'type = ${Sql.value(DocumentType.creditNote.name)} '
+          'AND status = ${Sql.value(DocumentStatus.issued.name)} '
+          'AND related_id = ${Sql.value(invoiceId)}',
+    )) {
+      credited += note.totalPaise;
+    }
+    return credited;
+  }
+
+  @override
+  Future<Map<String, int>> creditedByInvoice() async {
+    final credited = <String, int>{};
+    for (final note in await list(
+      type: DocumentType.creditNote,
+      statuses: {DocumentStatus.issued},
+    )) {
+      final invoiceId = note.relatedId;
+      if (invoiceId == null) continue;
+      credited.update(
+        invoiceId,
+        (sum) => sum + note.totalPaise,
+        ifAbsent: () => note.totalPaise,
+      );
+    }
+    return credited;
+  }
+
+  /// Credit notes against [invoiceId], newest first.
+  Future<List<Document>> creditNotesFor(String invoiceId) async => [
+    for (final note in await list(type: DocumentType.creditNote))
+      if (note.relatedId == invoiceId) note,
+  ];
+
+  /// Turns an issued or accepted quote into a draft invoice with the same
+  /// lines, and marks the quote as invoiced. Returns the invoice.
+  Future<Document> convertQuote(Document quote, Business business) async {
+    if (quote.type != DocumentType.quote ||
+        !{
+          DocumentStatus.issued,
+          DocumentStatus.accepted,
+        }.contains(quote.status)) {
+      throw StateError('Only issued or accepted quotes can be invoiced.');
+    }
+    final copy = duplicate(quote, business, as: DocumentType.invoice);
+    final invoice = await save(
+      copy.copyWith(relatedId: quote.id, notes: business.defaultNotes),
+      business,
+    );
+    await save(
+      quote.copyWith(status: DocumentStatus.converted, relatedId: invoice.id),
+      business,
+    );
+    return invoice;
   }
 
   /// Numbers used by more than one document of [type]. Happens only when

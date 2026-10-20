@@ -12,6 +12,7 @@ import '../../features/customers/data/customer_repository.dart';
 import '../../features/documents/data/document_repository.dart';
 import '../../features/items/data/item_repository.dart';
 import '../../features/payments/data/payment_repository.dart';
+import '../../features/recurring/data/recurring_repository.dart';
 import '../data/stores.dart';
 import '../database/app_database.dart';
 import '../database/sql.dart';
@@ -94,6 +95,9 @@ class SessionController {
   SyncEngine? _sync;
   DiScope? _scope;
   Timer? _periodicSync;
+
+  /// Making due recurring invoices, awaited before the database closes.
+  Future<void>? _recurringRun;
   Future<void>? _opening;
 
   /// Session services: [Stores], [AppDatabase], [SyncEngine] and the
@@ -208,18 +212,47 @@ class SessionController {
     );
     sync.status.addListener(_forwardSyncStatus);
     stores.businesses.revision.addListener(_reloadBusiness);
+    final documents = DocumentRepository(stores.documents);
+    final recurring = RecurringRepository(stores.recurring, documents);
     _scope = JustDi.createScope(debugLabel: 'session ${user.id}')
       ..registerSingleton<AppDatabase>(db)
       ..registerSingleton<Stores>(stores)
       ..registerSingleton<SyncEngine>(sync)
       ..registerSingleton(CustomerRepository(stores.customers))
       ..registerSingleton(ItemRepository(stores.items))
-      ..registerSingleton(DocumentRepository(stores.documents))
-      ..registerSingleton(PaymentRepository(stores.payments));
+      ..registerSingleton(documents)
+      ..registerSingleton(
+        PaymentRepository(stores.payments, credits: documents),
+      )
+      ..registerSingleton(recurring);
     state.value = SessionReady(user, business);
 
-    unawaited(sync.syncNow().then((_) => sync.startLive()));
-    _periodicSync = Timer.periodic(syncInterval, (_) => sync.syncNow());
+    // Recurring invoices wait for the first sync, so a schedule another
+    // device already ran is not run again here.
+    unawaited(
+      sync.syncNow().then((_) {
+        _makeRecurring(recurring);
+        return sync.startLive();
+      }),
+    );
+    _periodicSync = Timer.periodic(syncInterval, (_) async {
+      await sync.syncNow();
+      _makeRecurring(recurring);
+    });
+  }
+
+  /// Makes the recurring invoices that are due, one run at a time.
+  void _makeRecurring(RecurringRepository recurring) {
+    if (_recurringRun != null || _scope == null) return;
+    final business = this.business;
+    if (business == null) return;
+    _recurringRun = recurring
+        .catchUp(business)
+        .then<void>((_) {})
+        .catchError((Object error) {
+          debugPrint('Recurring invoices failed: $error');
+        })
+        .whenComplete(() => _recurringRun = null);
   }
 
   void _forwardSyncStatus() {
@@ -244,6 +277,7 @@ class SessionController {
     sync?.status.removeListener(_forwardSyncStatus);
     // Let a sync in progress finish before its database closes.
     await sync?.dispose();
+    await _recurringRun;
     _stores?.businesses.revision.removeListener(_reloadBusiness);
     _scope?.close(dispose: false);
     _scope = null;

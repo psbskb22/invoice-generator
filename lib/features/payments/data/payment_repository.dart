@@ -7,6 +7,7 @@ import '../../../core/database/sql.dart';
 import '../../../core/format/money.dart';
 import '../../../core/gst/financial_year.dart';
 import '../../business/domain/business.dart';
+import '../../documents/data/document_repository.dart';
 import '../../documents/domain/document.dart';
 import '../../documents/domain/document_numbering.dart';
 import '../domain/invoice_balance.dart';
@@ -26,12 +27,16 @@ class PaymentRejected implements Exception {
 class PaymentRepository {
   PaymentRepository(
     this._payments, {
+    this._credits,
     DateTime Function()? clock,
     String Function()? newId,
   }) : _clock = clock ?? DateTime.now,
        _newId = newId ?? const Uuid().v4;
 
   final LocalStore<Payment> _payments;
+
+  /// Credit notes reduce what is due; without them nothing is credited.
+  final CreditLookup? _credits;
   final DateTime Function() _clock;
   final String Function() _newId;
 
@@ -77,8 +82,27 @@ class PaymentRepository {
     return paid;
   }
 
-  Future<InvoiceBalance> balanceOf(Document invoice) async =>
-      InvoiceBalance.of(invoice, paidPaise: await paidFor(invoice.id));
+  Future<InvoiceBalance> balanceOf(Document invoice) async => InvoiceBalance.of(
+    invoice,
+    paidPaise: await paidFor(invoice.id),
+    creditedPaise: await _credits?.creditedFor(invoice.id) ?? 0,
+  );
+
+  /// The balance of each of [invoices], by id.
+  Future<Map<String, InvoiceBalance>> balances(
+    Iterable<Document> invoices,
+  ) async {
+    final paid = await paidByDocument();
+    final credited = await _credits?.creditedByInvoice() ?? const {};
+    return {
+      for (final invoice in invoices)
+        invoice.id: InvoiceBalance.of(
+          invoice,
+          paidPaise: paid[invoice.id] ?? 0,
+          creditedPaise: credited[invoice.id] ?? 0,
+        ),
+    };
+  }
 
   /// A payment for [invoice] dated today, for the whole balance.
   Future<Payment> newPayment(Document invoice) async => Payment(

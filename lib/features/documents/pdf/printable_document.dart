@@ -93,14 +93,19 @@ class PrintableDocument {
     required this.totals,
     required this.template,
     required this.paidPaise,
+    required this.creditedPaise,
+    required this.related,
   });
 
-  /// [paidPaise] is what has been paid against an invoice so far; the rest
-  /// goes into the UPI QR code.
+  /// [paidPaise] and [creditedPaise] are what has been paid and credited
+  /// against an invoice so far; the rest goes into the UPI QR code.
+  /// [related] is the invoice a credit note is against.
   factory PrintableDocument.of(
     Document document,
     Business business, {
     int paidPaise = 0,
+    int creditedPaise = 0,
+    Document? related,
     PdfTemplate? template,
   }) {
     final totals = DocumentRepository.totalsFor(document, business);
@@ -112,6 +117,8 @@ class PrintableDocument {
           template ??
           PdfTemplate.byId(document.templateId ?? business.templateId),
       paidPaise: paidPaise,
+      creditedPaise: creditedPaise,
+      related: related,
     );
   }
 
@@ -120,10 +127,14 @@ class PrintableDocument {
   final DocumentTotals totals;
   final PdfTemplate template;
   final int paidPaise;
+  final int creditedPaise;
+  final Document? related;
 
   /// What is left to pay.
-  int get amountDuePaise =>
-      totals.grandTotal > paidPaise ? totals.grandTotal - paidPaise : 0;
+  int get amountDuePaise {
+    final left = totals.grandTotal - paidPaise - creditedPaise;
+    return left > 0 ? left : 0;
+  }
 
   bool get _isPaid =>
       _isInvoice &&
@@ -195,6 +206,13 @@ class PrintableDocument {
         ('Place of supply', '${placeOfSupply.name} (${placeOfSupply.code})'),
       if (showTax && _isInvoice)
         ('Reverse charge', document.reverseCharge ? 'Yes' : 'No'),
+      // GST requires a credit note to name the invoice it adjusts.
+      if (document.type == DocumentType.creditNote && related != null)
+        (
+          'Against invoice',
+          '${related!.number ?? 'draft'} dated '
+              '${Dates.medium(related!.issueDate)}',
+        ),
     ];
   }
 
@@ -262,10 +280,11 @@ class PrintableDocument {
     if (totals.mode == TaxMode.interState) TotalRow('IGST', totals.igst),
     if (totals.roundOff != 0) TotalRow('Round off', totals.roundOff),
     TotalRow('Total', totals.grandTotal, emphasis: true),
-    if (_isInvoice && paidPaise > 0) ...[
-      TotalRow('Paid', -paidPaise),
+    if (_isInvoice && creditedPaise > 0)
+      TotalRow('Credit notes', -creditedPaise),
+    if (_isInvoice && paidPaise > 0) TotalRow('Paid', -paidPaise),
+    if (_isInvoice && paidPaise + creditedPaise > 0)
       TotalRow('Balance due', amountDuePaise, bold: true),
-    ],
   ];
 
   String get amountInWords => AmountInWords.rupees(totals.grandTotal);

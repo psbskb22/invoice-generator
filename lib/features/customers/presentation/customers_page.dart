@@ -166,13 +166,18 @@ class _CustomerDetailState extends State<_CustomerDetail> {
   final _documents = sessionGet<DocumentRepository>();
   final _payments = sessionGet<PaymentRepository>();
   late final _query = LiveQuery(
-    () async => (
-      await _customers.byId(widget.id),
-      await _documents.list(type: DocumentType.invoice, customerId: widget.id),
-      await _payments.paidByDocument(),
-    ),
+    () async => (await _customers.byId(widget.id), await _balances()),
     triggers: [_customers.revision, _documents.revision, _payments.revision],
   );
+
+  /// The customer's invoices and their balances.
+  Future<(List<Document>, Map<String, InvoiceBalance>)> _balances() async {
+    final invoices = await _documents.list(
+      type: DocumentType.invoice,
+      customerId: widget.id,
+    );
+    return (invoices, await _payments.balances(invoices));
+  }
 
   @override
   void dispose() {
@@ -195,7 +200,9 @@ class _CustomerDetailState extends State<_CustomerDetail> {
 
   @override
   Widget build(BuildContext context) {
-    return SignalBuilder<(Customer?, List<Document>, Map<String, int>)?>(
+    return SignalBuilder<
+      (Customer?, (List<Document>, Map<String, InvoiceBalance>))?
+    >(
       signal: _query.data,
       builder: (context, data, _) {
         if (data == null) {
@@ -203,7 +210,7 @@ class _CustomerDetailState extends State<_CustomerDetail> {
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        final (customer, invoices, paid) = data;
+        final (customer, (invoices, balances)) = data;
         if (customer == null) {
           return Scaffold(
             appBar: AppBar(
@@ -222,12 +229,7 @@ class _CustomerDetailState extends State<_CustomerDetail> {
             .fold(0, (total, d) => total + d.totalPaise);
         final outstanding = invoices
             .where(InvoiceBalance.tracks)
-            .fold(
-              0,
-              (total, d) =>
-                  total +
-                  InvoiceBalance.of(d, paidPaise: paid[d.id] ?? 0).balancePaise,
-            );
+            .fold(0, (total, d) => total + balances[d.id]!.balancePaise);
 
         return Scaffold(
           appBar: AppBar(
@@ -306,7 +308,7 @@ class _CustomerDetailState extends State<_CustomerDetail> {
                             const SizedBox(width: 12),
                             DocumentStateChip(
                               invoice,
-                              paidPaise: paid[invoice.id] ?? 0,
+                              balance: balances[invoice.id],
                             ),
                           ],
                         ),

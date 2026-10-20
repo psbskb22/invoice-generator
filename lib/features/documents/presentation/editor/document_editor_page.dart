@@ -8,6 +8,7 @@ import '../../../../app/session_access.dart';
 import '../../../../app/widgets/common.dart';
 import '../../../../app/widgets/fields.dart';
 import '../../../../app/widgets/live_query.dart';
+import '../../../../core/format/dates.dart';
 import '../../../../core/format/money.dart';
 import '../../../../core/gst/gst_calculator.dart';
 import '../../../../core/gst/indian_state.dart';
@@ -36,6 +37,7 @@ class DocumentEditorPage extends StatefulWidget {
     required this.type,
     this.id,
     this.customerId,
+    this.againstId,
   });
 
   final DocumentType type;
@@ -45,6 +47,9 @@ class DocumentEditorPage extends StatefulWidget {
 
   /// Customer to start a new document for.
   final String? customerId;
+
+  /// The invoice a new credit note is against.
+  final String? againstId;
 
   @override
   State<DocumentEditorPage> createState() => _DocumentEditorPageState();
@@ -66,6 +71,9 @@ class _DocumentEditorPageState extends State<DocumentEditorPage> {
   );
 
   Document? _draft;
+
+  /// The invoice this credit note is against.
+  Document? _against;
   String? _error;
   bool _dirty = false;
   bool _busy = false;
@@ -89,7 +97,15 @@ class _DocumentEditorPageState extends State<DocumentEditorPage> {
     final id = widget.id;
     if (id != null) {
       final document = await _documents.byId(id);
+      final relatedId = document?.type == DocumentType.creditNote
+          ? document?.relatedId
+          : null;
+      final against = relatedId == null
+          ? null
+          : await _documents.byId(relatedId);
+      if (!mounted) return;
       setState(() {
+        _against = against;
         if (document == null) {
           _error = 'This ${widget.type.label.toLowerCase()} no longer exists.';
         } else if (!document.isDraft) {
@@ -98,6 +114,22 @@ class _DocumentEditorPageState extends State<DocumentEditorPage> {
               'it and issue a corrected one.';
         } else {
           _draft = document;
+        }
+      });
+      return;
+    }
+    final againstId = widget.againstId;
+    if (widget.type == DocumentType.creditNote) {
+      final invoice = againstId == null
+          ? null
+          : await _documents.byId(againstId);
+      if (!mounted) return;
+      setState(() {
+        if (invoice == null || invoice.status != DocumentStatus.issued) {
+          _error = 'Open an issued invoice and choose Issue a credit note.';
+        } else {
+          _against = invoice;
+          _draft = _documents.creditNoteFor(invoice, _business);
         }
       });
       return;
@@ -234,6 +266,8 @@ class _DocumentEditorPageState extends State<DocumentEditorPage> {
         showMessage(context, '${widget.type.label} ${saved.number} issued');
       }
       context.go('$_base/${saved.id}');
+    } on IssueRejected catch (rejected) {
+      if (mounted) showMessage(context, rejected.message, error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -245,7 +279,11 @@ class _DocumentEditorPageState extends State<DocumentEditorPage> {
       setState(() => _showPreview = !_showPreview);
       return;
     }
-    final printable = PrintableDocument.of(_cleaned(_draft!), _business);
+    final printable = PrintableDocument.of(
+      _cleaned(_draft!),
+      _business,
+      related: _against,
+    );
     showResponsiveDialog<void>(
       context,
       builder: (context) => Scaffold(
@@ -302,6 +340,7 @@ class _DocumentEditorPageState extends State<DocumentEditorPage> {
       builder: (context, lookups, _) => _FormBody(
         document: draft,
         business: _business,
+        against: _against,
         totals: totals,
         customers: lookups?.$1 ?? const [],
         items: lookups?.$2 ?? const [],
@@ -402,6 +441,7 @@ class _DocumentEditorPageState extends State<DocumentEditorPage> {
                               printable: PrintableDocument.of(
                                 _cleaned(draft),
                                 _business,
+                                related: _against,
                               ),
                               onTemplate: (template) => _change(
                                 draft.copyWith(templateId: template.name),
@@ -567,6 +607,7 @@ class _FormBody extends StatelessWidget {
   const _FormBody({
     required this.document,
     required this.business,
+    required this.against,
     required this.totals,
     required this.customers,
     required this.items,
@@ -582,6 +623,9 @@ class _FormBody extends StatelessWidget {
 
   final Document document;
   final Business business;
+
+  /// For a credit note, the invoice it credits; its customer is fixed.
+  final Document? against;
   final DocumentTotals totals;
   final List<Customer> customers;
   final List<Item> items;
@@ -600,13 +644,32 @@ class _FormBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (against != null) ...[
+          SectionCard(
+            title: 'Against invoice',
+            children: [
+              Text(
+                '${against!.number} dated ${Dates.medium(against!.issueDate)} '
+                '· ${Money.format(against!.totalPaise)}',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'The invoice lines are copied: change them to what you are '
+                'crediting, such as returned quantities or a price cut.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+          gap,
+        ],
         SectionCard(
           title: 'Customer',
           children: [
             CustomerPicker(
               customers: customers,
               party: document.party,
-              enabled: enabled,
+              enabled: enabled && against == null,
               onSelected: onCustomer,
             ),
           ],
@@ -725,8 +788,10 @@ class _FormBody extends StatelessWidget {
               initialValue: document.notes,
               maxLines: 3,
               enabled: enabled,
-              decoration: const InputDecoration(
-                labelText: 'Notes for the customer',
+              decoration: InputDecoration(
+                labelText: document.type == DocumentType.creditNote
+                    ? 'Reason for the credit'
+                    : 'Notes for the customer',
                 alignLabelWithHint: true,
               ),
               onChanged: (value) => onChanged(document.copyWith(notes: value)),

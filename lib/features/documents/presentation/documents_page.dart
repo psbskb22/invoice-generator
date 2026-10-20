@@ -10,15 +10,12 @@ import '../../../core/format/dates.dart';
 import '../../../core/format/money.dart';
 import '../../payments/data/payment_repository.dart';
 import '../../payments/domain/invoice_balance.dart';
-import '../../payments/domain/payment.dart';
-import '../../payments/presentation/invoice_payments_panel.dart';
 import '../data/document_repository.dart';
 import '../domain/document.dart';
-import '../pdf/printable_document.dart';
+import 'document_detail.dart';
 import 'document_routes.dart';
-import 'pdf/pdf_actions.dart';
+import 'invoice_picker.dart';
 import 'widgets/document_status_chip.dart';
-import 'widgets/document_view.dart';
 
 /// Invoices, quotes or credit notes: the list, and the selected one beside it.
 class DocumentsPage extends StatelessWidget {
@@ -71,7 +68,7 @@ enum _Filter {
 typedef _Listing = ({
   List<Document> documents,
   Set<String> clashes,
-  Map<String, int> paid,
+  Map<String, InvoiceBalance> balances,
 });
 
 class _DocumentList extends StatefulWidget {
@@ -114,17 +111,14 @@ class _DocumentListState extends State<_DocumentList> {
       type: widget.type,
       statuses: statuses,
     );
-    final paid = await _payments.paidByDocument();
+    final balances = await _payments.balances(documents);
     final today = DateTime.now();
     bool byPayment(Document document) {
-      final state = InvoiceBalance.of(
-        document,
-        paidPaise: paid[document.id] ?? 0,
-      ).state(today);
+      final state = balances[document.id]!.state(today);
       return switch (filter) {
-        _Filter.unpaid => state != PaymentState.paid,
+        _Filter.unpaid => !state.isSettled,
         _Filter.overdue => state == PaymentState.overdue,
-        _Filter.paid => state == PaymentState.paid,
+        _Filter.paid => state.isSettled,
         _ => true,
       };
     }
@@ -141,7 +135,7 @@ class _DocumentListState extends State<_DocumentList> {
     return (
       documents: matching,
       clashes: await _repository.clashingNumbers(widget.type),
-      paid: paid,
+      balances: balances,
     );
   }
 
@@ -149,6 +143,19 @@ class _DocumentListState extends State<_DocumentList> {
   void dispose() {
     _query.dispose();
     super.dispose();
+  }
+
+  /// A credit note starts from the invoice it credits.
+  Future<void> _create() async {
+    final type = widget.type;
+    if (type != DocumentType.creditNote) {
+      context.go('${type.path}/new');
+      return;
+    }
+    final invoice = await pickInvoice(context, title: 'Credit which invoice?');
+    if (invoice != null && mounted) {
+      context.go('${type.path}/new?invoice=${invoice.id}');
+    }
   }
 
   @override
@@ -162,7 +169,7 @@ class _DocumentListState extends State<_DocumentList> {
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: FilledButton.tonalIcon(
-              onPressed: () => context.go('${type.path}/new'),
+              onPressed: _create,
               icon: const Icon(Icons.add),
               label: const Text('New'),
             ),
@@ -208,7 +215,7 @@ class _DocumentListState extends State<_DocumentList> {
                 if (data == null) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                final (:documents, :clashes, :paid) = data;
+                final (:documents, :clashes, :balances) = data;
                 return Column(
                   children: [
                     if (clashes.isNotEmpty)
@@ -220,7 +227,7 @@ class _DocumentListState extends State<_DocumentList> {
                         ),
                         actions: const [SizedBox.shrink()],
                       ),
-                    Expanded(child: _list(documents, paid)),
+                    Expanded(child: _list(documents, balances)),
                   ],
                 );
               },
@@ -231,18 +238,23 @@ class _DocumentListState extends State<_DocumentList> {
     );
   }
 
-  Widget _list(List<Document> documents, Map<String, int> paid) {
+  Widget _list(List<Document> documents, Map<String, InvoiceBalance> balances) {
     final type = widget.type;
     if (documents.isEmpty) {
       return _search.value.isEmpty && _filter.value == _Filter.all
           ? EmptyState(
               icon: Icons.receipt_long_outlined,
               title: 'No ${type.pluralLabel.toLowerCase()} yet',
-              message: type == DocumentType.invoice
-                  ? 'Create your first GST invoice in under a minute.'
-                  : null,
+              message: switch (type) {
+                DocumentType.invoice =>
+                  'Create your first GST invoice in under a minute.',
+                DocumentType.quote =>
+                  'Send a quote, then turn it into an invoice in one tap.',
+                DocumentType.creditNote =>
+                  'Credit an invoice for returns, discounts or mistakes.',
+              },
               action: FilledButton.icon(
-                onPressed: () => context.go('${type.path}/new'),
+                onPressed: _create,
                 icon: const Icon(Icons.add),
                 label: Text('New ${type.label.toLowerCase()}'),
               ),
@@ -277,7 +289,7 @@ class _DocumentListState extends State<_DocumentList> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                DocumentStateChip(document, paidPaise: paid[document.id] ?? 0),
+                DocumentStateChip(document, balance: balances[document.id]),
               ],
             ),
           ),
@@ -286,198 +298,4 @@ class _DocumentListState extends State<_DocumentList> {
       },
     );
   }
-}
-
-/// One document with its actions.
-class DocumentDetail extends StatefulWidget {
-  const DocumentDetail({super.key, required this.type, required this.id});
-
-  final DocumentType type;
-  final String id;
-
-  @override
-  State<DocumentDetail> createState() => _DocumentDetailState();
-}
-
-class _DocumentDetailState extends State<DocumentDetail> {
-  final _repository = sessionGet<DocumentRepository>();
-  final _payments = sessionGet<PaymentRepository>();
-  late final _query = LiveQuery(() async {
-    final document = await _repository.byId(widget.id);
-    return (
-      document: document,
-      payments: document == null
-          ? const <Payment>[]
-          : await _payments.list(documentId: document.id),
-    );
-  }, triggers: [_repository.revision, _payments.revision]);
-
-  @override
-  void dispose() {
-    _query.dispose();
-    super.dispose();
-  }
-
-  String get _base => widget.type.path;
-
-  Future<void> _issue(Document document) async {
-    if (document.party == null || document.lines.isEmpty) {
-      showMessage(
-        context,
-        'Add a customer and at least one item first.',
-        error: true,
-      );
-      context.go('$_base/${document.id}/edit');
-      return;
-    }
-    final issued = await _repository.issue(document, currentBusiness());
-    if (mounted) {
-      showMessage(context, '${widget.type.label} ${issued.number} issued');
-    }
-  }
-
-  Future<void> _void(Document document, List<Payment> payments) async {
-    if (payments.isNotEmpty) {
-      showMessage(
-        context,
-        'This invoice has payments. Remove them before voiding it.',
-        error: true,
-      );
-      return;
-    }
-    final ok = await confirm(
-      context,
-      title: 'Void ${document.number}?',
-      message:
-          'It stays in your records with its number, marked void. '
-          'This cannot be undone.',
-      action: 'Void',
-      destructive: true,
-    );
-    if (ok) await _repository.voidDocument(document, currentBusiness());
-  }
-
-  Future<void> _delete(Document document) async {
-    final ok = await confirm(
-      context,
-      title: 'Delete this draft?',
-      message:
-          'Drafts have no number yet, so nothing is lost from your series.',
-      action: 'Delete',
-      destructive: true,
-    );
-    if (!ok) return;
-    await _repository.deleteDraft(document);
-    if (mounted) context.go(_base);
-  }
-
-  Future<void> _duplicate(Document document) async {
-    final copy = await _repository.save(
-      _repository.duplicate(document, currentBusiness()),
-      currentBusiness(),
-    );
-    if (mounted) context.go('$_base/${copy.id}/edit');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SignalBuilder<({Document? document, List<Payment> payments})?>(
-      signal: _query.data,
-      builder: (context, data, _) {
-        final back = ListDetailLayout.isSplit(context)
-            ? null
-            : BackButton(onPressed: () => context.go(_base));
-        final document = data?.document;
-        final payments = data?.payments ?? const <Payment>[];
-        if (document == null) {
-          return Scaffold(
-            appBar: AppBar(automaticallyImplyLeading: false, leading: back),
-            body: const Center(child: CircularProgressIndicator()),
-          );
-        }
-        return Scaffold(
-          appBar: AppBar(
-            automaticallyImplyLeading: false,
-            leading: back,
-            title: Text(
-              document.number ?? 'Draft ${widget.type.label.toLowerCase()}',
-            ),
-            actions: [
-              IconButton(
-                tooltip: 'View PDF (Ctrl+P)',
-                icon: const Icon(Icons.picture_as_pdf_outlined),
-                onPressed: () => context.go('$_base/${document.id}/pdf'),
-              ),
-              if (document.isDraft) ...[
-                IconButton(
-                  tooltip: 'Edit',
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: () => context.go('$_base/${document.id}/edit'),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: FilledButton(
-                    onPressed: () => _issue(document),
-                    child: const Text('Issue'),
-                  ),
-                ),
-              ],
-              PopupMenuButton<String>(
-                onSelected: (action) => switch (action) {
-                  'print' => PdfActions.print(
-                    context,
-                    _printable(document, payments),
-                  ),
-                  'export' => PdfActions.export(
-                    context,
-                    _printable(document, payments),
-                  ),
-                  'duplicate' => _duplicate(document),
-                  'void' => _void(document, payments),
-                  'delete' => _delete(document),
-                  _ => null,
-                },
-                itemBuilder: (context) => [
-                  const PopupMenuItem(value: 'print', child: Text('Print')),
-                  PopupMenuItem(
-                    value: 'export',
-                    child: Text(PdfActions.exportLabel),
-                  ),
-                  const PopupMenuDivider(),
-                  const PopupMenuItem(
-                    value: 'duplicate',
-                    child: Text('Duplicate'),
-                  ),
-                  if (!document.isDraft &&
-                      document.status != DocumentStatus.voided)
-                    const PopupMenuItem(value: 'void', child: Text('Void')),
-                  if (document.isDraft)
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: Text('Delete draft'),
-                    ),
-                ],
-              ),
-              const SizedBox(width: 8),
-            ],
-          ),
-          body: DocumentView(
-            document: document,
-            business: currentBusiness(),
-            paidPaise: payments.fold(0, (sum, p) => sum + p.amountPaise),
-            header: InvoiceBalance.tracks(document)
-                ? InvoicePaymentsPanel(invoice: document, payments: payments)
-                : null,
-          ),
-        );
-      },
-    );
-  }
-
-  PrintableDocument _printable(Document document, List<Payment> payments) =>
-      PrintableDocument.of(
-        document,
-        currentBusiness(),
-        paidPaise: payments.fold(0, (sum, p) => sum + p.amountPaise),
-      );
 }

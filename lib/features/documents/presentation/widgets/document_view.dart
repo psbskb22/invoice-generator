@@ -8,6 +8,7 @@ import '../../../../core/gst/gst_rates.dart';
 import '../../../../core/gst/indian_state.dart';
 import '../../../../core/layout/window_size.dart';
 import '../../../business/domain/business.dart';
+import '../../../payments/domain/invoice_balance.dart';
 import '../../data/document_repository.dart';
 import '../../domain/document.dart';
 import '../document_routes.dart';
@@ -20,15 +21,15 @@ class DocumentView extends StatelessWidget {
     super.key,
     required this.document,
     required this.business,
-    this.paidPaise = 0,
+    this.balance,
     this.header,
   });
 
   final Document document;
   final Business business;
 
-  /// Paid against an issued invoice, for its status.
-  final int paidPaise;
+  /// An issued invoice's balance, for its status.
+  final InvoiceBalance? balance;
 
   /// Shown above the document, e.g. its payments.
   final Widget? header;
@@ -50,7 +51,7 @@ class DocumentView extends StatelessWidget {
               ? 'Bill of supply'
               : document.type.label,
           document.number ?? 'Draft',
-          trailing: DocumentStateChip(document, paidPaise: paidPaise),
+          trailing: DocumentStateChip(document, balance: balance),
         ),
         _Fact('Date', Dates.medium(document.issueDate)),
         if (document.dueDate != null)

@@ -51,6 +51,30 @@ class RecurringProfile extends Equatable {
 
   String? get customerId => template.customerId;
 
+  RecurringProfile copyWith({
+    Document? template,
+    RecurrenceFrequency? frequency,
+    DateTime? startDate,
+    DateTime? endDate,
+    DateTime? nextRun,
+    int? generatedCount,
+    bool? active,
+    bool? issueAutomatically,
+    bool clearEndDate = false,
+    bool clearNextRun = false,
+  }) => RecurringProfile(
+    id: id,
+    template: template ?? this.template,
+    frequency: frequency ?? this.frequency,
+    startDate: startDate ?? this.startDate,
+    endDate: clearEndDate ? null : endDate ?? this.endDate,
+    nextRun: clearNextRun ? null : nextRun ?? this.nextRun,
+    generatedCount: generatedCount ?? this.generatedCount,
+    active: active ?? this.active,
+    issueAutomatically: issueAutomatically ?? this.issueAutomatically,
+    createdAt: createdAt,
+  );
+
   factory RecurringProfile.fromJson(Map<String, dynamic> json) =>
       RecurringProfile(
         id: json['id'] as String,
