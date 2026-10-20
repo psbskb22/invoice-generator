@@ -33,7 +33,7 @@ dependencies:
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^2.0.0
   
   # Firebase (Auth, Firestore, Storage) — local checkout, see packages/
   just_firebase:
@@ -48,29 +48,29 @@ dependencies:
 
   # State Management
   just_signals: ^1.0.2
-  equatable: ^2.0.7
+  equatable: ^3.0.0
 
   # Dependency Injection
   just_di: ^1.0.0
 
   # PDF and Excel Generation
   pdf: ^3.11.1
-  syncfusion_flutter_pdf: ^27.2.5
-  syncfusion_flutter_xlsio: ^27.2.5
+  syncfusion_flutter_pdf: ^35.1.41
+  syncfusion_flutter_xlsio: ^35.1.41
   printing: ^5.13.4
   
   # Image Picker and File Handling
   image_picker: ^1.1.2
-  file_picker: ^8.1.6
+  file_picker: ^13.1.0
   
   # Connectivity
-  connectivity_plus: ^6.1.2
-  internet_connection_checker_plus: ^2.5.2
+  connectivity_plus: ^7.3.2
+  internet_connection_checker_plus: ^3.1.2
   
   # UI
-  cached_network_image: ^3.4.1
+  cached_network_image: ^4.0.4
   flutter_svg: ^2.0.14
-  intl: ^0.19.0
+  intl: ^0.20.3
   
   # Other Utilities
   dartz: ^0.10.1
