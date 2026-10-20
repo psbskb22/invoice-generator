@@ -1,3 +1,5 @@
+import 'package:just_firebase/just_firebase.dart' show JustFirebaseUser;
+
 import '../../domain/entities/user_entity.dart';
 
 class UserModel extends UserEntity {
@@ -29,13 +31,13 @@ class UserModel extends UserEntity {
     };
   }
 
-  factory UserModel.fromFirebaseUser(dynamic firebaseUser) {
+  factory UserModel.fromJustUser(JustFirebaseUser user) {
     return UserModel(
-      id: firebaseUser.uid,
-      email: firebaseUser.email ?? '',
-      displayName: firebaseUser.displayName,
-      photoUrl: firebaseUser.photoURL,
-      createdAt: firebaseUser.metadata.creationTime ?? DateTime.now(),
+      id: user.uid,
+      email: user.email ?? '',
+      displayName: user.displayName,
+      photoUrl: user.photoUrl,
+      createdAt: user.createdAt ?? DateTime.now(),
     );
   }
 }

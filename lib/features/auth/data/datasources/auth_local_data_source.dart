@@ -1,7 +1,6 @@
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:just_storage/just_storage.dart';
 import '../../../../core/error/exceptions.dart';
 import '../models/user_model.dart';
-import 'dart:convert';
 
 abstract class AuthLocalDataSource {
   Future<UserModel?> getCachedUser();
@@ -10,18 +9,15 @@ abstract class AuthLocalDataSource {
 }
 
 class AuthLocalDataSourceImpl implements AuthLocalDataSource {
-  final SharedPreferences sharedPreferences;
+  final JustSecureStorage storage;
   static const String cachedUserKey = 'CACHED_USER';
 
-  AuthLocalDataSourceImpl({required this.sharedPreferences});
+  AuthLocalDataSourceImpl({required this.storage});
 
   @override
   Future<UserModel?> getCachedUser() async {
     try {
-      final jsonString = sharedPreferences.getString(cachedUserKey);
-      if (jsonString == null) return null;
-
-      return UserModel.fromJson(json.decode(jsonString));
+      return await storage.readJson(cachedUserKey, UserModel.fromJson);
     } catch (e) {
       throw CacheException('Failed to get cached user');
     }
@@ -30,10 +26,7 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
   @override
   Future<void> cacheUser(UserModel user) async {
     try {
-      await sharedPreferences.setString(
-        cachedUserKey,
-        json.encode(user.toJson()),
-      );
+      await storage.writeJson(cachedUserKey, user, (u) => u.toJson());
     } catch (e) {
       throw CacheException('Failed to cache user');
     }
@@ -42,7 +35,7 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
   @override
   Future<void> clearCachedUser() async {
     try {
-      await sharedPreferences.remove(cachedUserKey);
+      await storage.delete(cachedUserKey);
     } catch (e) {
       throw CacheException('Failed to clear cached user');
     }

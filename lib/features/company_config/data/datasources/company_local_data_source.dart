@@ -1,5 +1,4 @@
-import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:convert';
+import 'package:just_storage/just_storage.dart';
 import '../../../../core/error/exceptions.dart';
 import '../models/company_model.dart';
 
@@ -9,19 +8,17 @@ abstract class CompanyLocalDataSource {
   Future<void> clearCachedCompany();
 }
 
+/// Caches the company in encrypted storage — it holds GST and bank details.
 class CompanyLocalDataSourceImpl implements CompanyLocalDataSource {
-  final SharedPreferences sharedPreferences;
+  final JustSecureStorage storage;
   static const String cachedCompanyKey = 'CACHED_COMPANY';
 
-  CompanyLocalDataSourceImpl({required this.sharedPreferences});
+  CompanyLocalDataSourceImpl({required this.storage});
 
   @override
   Future<CompanyModel?> getCachedCompany() async {
     try {
-      final jsonString = sharedPreferences.getString(cachedCompanyKey);
-      if (jsonString == null) return null;
-
-      return CompanyModel.fromJson(json.decode(jsonString));
+      return await storage.readJson(cachedCompanyKey, CompanyModel.fromJson);
     } catch (e) {
       throw CacheException('Failed to get cached company');
     }
@@ -30,10 +27,7 @@ class CompanyLocalDataSourceImpl implements CompanyLocalDataSource {
   @override
   Future<void> cacheCompany(CompanyModel company) async {
     try {
-      await sharedPreferences.setString(
-        cachedCompanyKey,
-        json.encode(company.toJson()),
-      );
+      await storage.writeJson(cachedCompanyKey, company, (c) => c.toJson());
     } catch (e) {
       throw CacheException('Failed to cache company');
     }
@@ -42,7 +36,7 @@ class CompanyLocalDataSourceImpl implements CompanyLocalDataSource {
   @override
   Future<void> clearCachedCompany() async {
     try {
-      await sharedPreferences.remove(cachedCompanyKey);
+      await storage.delete(cachedCompanyKey);
     } catch (e) {
       throw CacheException('Failed to clear cached company');
     }

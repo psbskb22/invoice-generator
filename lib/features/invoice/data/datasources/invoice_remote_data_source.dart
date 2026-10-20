@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:just_firebase/just_firebase.dart';
 import '../../../../core/error/exceptions.dart';
 import '../models/invoice_model.dart';
 
@@ -12,94 +12,88 @@ abstract class InvoiceRemoteDataSource {
 }
 
 class InvoiceRemoteDataSourceImpl implements InvoiceRemoteDataSource {
-  final FirebaseFirestore firestore;
+  final JustFirestore firestore;
 
   InvoiceRemoteDataSourceImpl({required this.firestore});
 
   @override
   Future<InvoiceModel> createInvoice(InvoiceModel invoice) async {
-    try {
-      await firestore
-          .collection('invoices')
-          .doc(invoice.id)
-          .set(invoice.toJson());
-      return invoice;
-    } catch (e) {
-      throw ServerException('Failed to create invoice: ${e.toString()}');
+    final error = await firestore.setDocument(
+      'invoices/${invoice.id}',
+      invoice.toJson(),
+    );
+    if (error != null) {
+      throw ServerException('Failed to create invoice: ${error.message}');
     }
+    return invoice;
   }
 
   @override
   Future<InvoiceModel> updateInvoice(InvoiceModel invoice) async {
-    try {
-      await firestore
-          .collection('invoices')
-          .doc(invoice.id)
-          .update(invoice.toJson());
-      return invoice;
-    } catch (e) {
-      throw ServerException('Failed to update invoice: ${e.toString()}');
+    final error = await firestore.updateDocument(
+      'invoices/${invoice.id}',
+      invoice.toJson(),
+    );
+    if (error != null) {
+      throw ServerException('Failed to update invoice: ${error.message}');
     }
+    return invoice;
   }
 
   @override
   Future<InvoiceModel> getInvoice(String invoiceId) async {
-    try {
-      final doc = await firestore.collection('invoices').doc(invoiceId).get();
-
-      if (!doc.exists) {
-        throw ServerException('Invoice not found');
-      }
-
-      return InvoiceModel.fromJson(doc.data()!);
-    } catch (e) {
-      throw ServerException('Failed to get invoice: ${e.toString()}');
-    }
+    return switch (await firestore.getDocument('invoices/$invoiceId')) {
+      FirestoreSuccess(:final value?) => InvoiceModel.fromJson(value.data),
+      FirestoreSuccess() => throw ServerException('Invoice not found'),
+      FirestoreFailure(:final error) =>
+        throw ServerException('Failed to get invoice: ${error.message}'),
+    };
   }
 
   @override
   Future<List<InvoiceModel>> getInvoices(String userId) async {
-    try {
-      final querySnapshot = await firestore
-          .collection('invoices')
-          .where('userId', isEqualTo: userId)
-          .orderBy('createdAt', descending: true)
-          .get();
+    final result = await firestore.getCollection(
+      'invoices',
+      query: JustFirestoreQuery(
+        filters: [JustFirestoreFilter('userId', FilterOperator.isEqualTo, userId)],
+        orderBy: const [
+          JustFirestoreOrderBy('createdAt', OrderDirection.descending),
+        ],
+      ),
+    );
 
-      return querySnapshot.docs
-          .map((doc) => InvoiceModel.fromJson(doc.data()))
-          .toList();
-    } catch (e) {
-      throw ServerException('Failed to get invoices: ${e.toString()}');
-    }
+    return switch (result) {
+      FirestoreSuccess(:final value) =>
+        value.map((doc) => InvoiceModel.fromJson(doc.data)).toList(),
+      FirestoreFailure(:final error) =>
+        throw ServerException('Failed to get invoices: ${error.message}'),
+    };
   }
 
   @override
   Future<void> deleteInvoice(String invoiceId) async {
-    try {
-      await firestore.collection('invoices').doc(invoiceId).delete();
-    } catch (e) {
-      throw ServerException('Failed to delete invoice: ${e.toString()}');
+    final error = await firestore.deleteDocument('invoices/$invoiceId');
+    if (error != null) {
+      throw ServerException('Failed to delete invoice: ${error.message}');
     }
   }
 
   @override
   Future<String> generateInvoiceNumber(String userId) async {
-    try {
-      // Get the count of invoices for this user
-      final querySnapshot = await firestore
-          .collection('invoices')
-          .where('userId', isEqualTo: userId)
-          .get();
+    // Count this user's invoices on the server instead of downloading them
+    final result = await firestore.count(
+      'invoices',
+      query: JustFirestoreQuery(
+        filters: [JustFirestoreFilter('userId', FilterOperator.isEqualTo, userId)],
+      ),
+    );
 
-      final count = querySnapshot.docs.length + 1;
-      final year = DateTime.now().year;
-
-      return 'INV-$year-${count.toString().padLeft(4, '0')}';
-    } catch (e) {
-      throw ServerException(
-        'Failed to generate invoice number: ${e.toString()}',
-      );
-    }
+    return switch (result) {
+      FirestoreSuccess(:final value) =>
+        'INV-${DateTime.now().year}-${(value + 1).toString().padLeft(4, '0')}',
+      FirestoreFailure(:final error) => throw ServerException(
+        'Failed to generate invoice number: ${error.message}',
+      ),
+    };
   }
 }

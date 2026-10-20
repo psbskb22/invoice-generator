@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import '../bloc/auth_bloc.dart';
-import '../bloc/auth_event.dart';
-import '../bloc/auth_state.dart';
+import 'package:just_di/just_di.dart';
+import 'package:just_signals/just_signals.dart';
+import '../controller/auth_controller.dart';
+import '../controller/auth_state.dart';
 import 'sign_up_page.dart';
 
 class LoginPage extends StatefulWidget {
@@ -16,10 +16,18 @@ class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _auth = JustDi.get<AuthController>();
   bool _obscurePassword = true;
 
   @override
+  void initState() {
+    super.initState();
+    _auth.state.addListener(_onAuthStateChanged);
+  }
+
+  @override
   void dispose() {
+    _auth.state.removeListener(_onAuthStateChanged);
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -27,34 +35,32 @@ class _LoginPageState extends State<LoginPage> {
 
   void _signIn() {
     if (_formKey.currentState!.validate()) {
-      context.read<AuthBloc>().add(
-        SignInWithEmailRequested(
-          email: _emailController.text.trim(),
-          password: _passwordController.text,
-        ),
+      _auth.signInWithEmail(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
       );
     }
   }
 
   void _signInWithGoogle() {
-    context.read<AuthBloc>().add(const SignInWithGoogleRequested());
+    _auth.signInWithGoogle();
+  }
+
+  void _onAuthStateChanged() {
+    final state = _auth.state.value;
+    if (state is AuthError && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(state.message), backgroundColor: Colors.red),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: BlocConsumer<AuthBloc, AuthState>(
-        listener: (context, state) {
-          if (state is AuthError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: Colors.red,
-              ),
-            );
-          }
-        },
-        builder: (context, state) {
+      body: SignalBuilder<AuthState>(
+        signal: _auth.state,
+        builder: (context, state, _) {
           if (state is AuthLoading) {
             return const Center(child: CircularProgressIndicator());
           }

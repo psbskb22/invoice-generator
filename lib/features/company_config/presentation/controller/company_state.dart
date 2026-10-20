@@ -1,22 +1,22 @@
 import 'package:equatable/equatable.dart';
 import '../../domain/entities/company_entity.dart';
 
-abstract class CompanyState extends Equatable {
+sealed class CompanyState extends Equatable {
   const CompanyState();
 
   @override
   List<Object?> get props => [];
 }
 
-class CompanyInitial extends CompanyState {
+final class CompanyInitial extends CompanyState {
   const CompanyInitial();
 }
 
-class CompanyLoading extends CompanyState {
+final class CompanyLoading extends CompanyState {
   const CompanyLoading();
 }
 
-class CompanyLoaded extends CompanyState {
+final class CompanyLoaded extends CompanyState {
   final CompanyEntity? company;
 
   const CompanyLoaded(this.company);
@@ -25,7 +25,7 @@ class CompanyLoaded extends CompanyState {
   List<Object?> get props => [company];
 }
 
-class CompanyError extends CompanyState {
+final class CompanyError extends CompanyState {
   final String message;
 
   const CompanyError(this.message);
@@ -34,11 +34,11 @@ class CompanyError extends CompanyState {
   List<Object> get props => [message];
 }
 
-class LogoUploading extends CompanyState {
+final class LogoUploading extends CompanyState {
   const LogoUploading();
 }
 
-class LogoUploaded extends CompanyState {
+final class LogoUploaded extends CompanyState {
   final String logoUrl;
 
   const LogoUploaded(this.logoUrl);
@@ -47,7 +47,7 @@ class LogoUploaded extends CompanyState {
   List<Object> get props => [logoUrl];
 }
 
-class CompanyOperationSuccess extends CompanyState {
+final class CompanyOperationSuccess extends CompanyState {
   final String message;
 
   const CompanyOperationSuccess(this.message);

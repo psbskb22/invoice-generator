@@ -1,10 +1,7 @@
-import 'package:get_it/get_it.dart';
 import 'package:internet_connection_checker_plus/internet_connection_checker_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
-import 'package:google_sign_in/google_sign_in.dart';
+import 'package:just_di/just_di.dart';
+import 'package:just_firebase/just_firebase.dart';
+import 'package:just_storage/just_storage.dart';
 
 import '../network/network_info.dart';
 import '../services/pdf_export_service.dart';
@@ -20,7 +17,7 @@ import '../../features/auth/domain/usecases/sign_in_with_email_and_password.dart
 import '../../features/auth/domain/usecases/sign_in_with_google.dart';
 import '../../features/auth/domain/usecases/sign_out.dart';
 import '../../features/auth/domain/usecases/sign_up_with_email_and_password.dart';
-import '../../features/auth/presentation/bloc/auth_bloc.dart';
+import '../../features/auth/presentation/controller/auth_controller.dart';
 
 // Company Config
 import '../../features/company_config/data/datasources/company_local_data_source.dart';
@@ -31,7 +28,7 @@ import '../../features/company_config/domain/usecases/create_company.dart';
 import '../../features/company_config/domain/usecases/get_company.dart';
 import '../../features/company_config/domain/usecases/update_company.dart';
 import '../../features/company_config/domain/usecases/upload_logo.dart';
-import '../../features/company_config/presentation/bloc/company_bloc.dart';
+import '../../features/company_config/presentation/controller/company_controller.dart';
 
 // Invoice
 import '../../features/invoice/data/datasources/invoice_remote_data_source.dart';
@@ -40,109 +37,115 @@ import '../../features/invoice/domain/repositories/invoice_repository.dart';
 import '../../features/invoice/domain/usecases/create_invoice.dart';
 import '../../features/invoice/domain/usecases/get_invoices.dart';
 
-final sl = GetIt.instance;
-
+/// Registers every dependency. Call after [FirebaseManager.initialize].
 Future<void> init() async {
   // External
-  final sharedPreferences = await SharedPreferences.getInstance();
-  sl.registerLazySingleton(() => sharedPreferences);
-  sl.registerLazySingleton(() => InternetConnection());
-  sl.registerLazySingleton(() => FirebaseAuth.instance);
-  sl.registerLazySingleton(() => FirebaseFirestore.instance);
-  sl.registerLazySingleton(() => FirebaseStorage.instance);
-  sl.registerLazySingleton(() => GoogleSignIn());
+  final secureStorage = await JustStorage.encrypted();
+  JustDi.registerLazySingleton<JustSecureStorage>(() => secureStorage);
+  JustDi.registerLazySingleton(() => InternetConnection());
+  JustDi.registerLazySingleton(() => FirebaseManager().auth);
+  JustDi.registerLazySingleton(() => FirebaseManager().firestore);
+  JustDi.registerLazySingleton(() => FirebaseManager().storage);
 
   // Core
-  sl.registerLazySingleton<NetworkInfo>(() => NetworkInfoImpl(sl()));
-  sl.registerLazySingleton(() => PdfExportService());
-  sl.registerLazySingleton(() => ExcelExportService());
+  JustDi.registerLazySingleton<NetworkInfo>(
+    () => NetworkInfoImpl(JustDi.get()),
+  );
+  JustDi.registerLazySingleton(() => PdfExportService());
+  JustDi.registerLazySingleton(() => ExcelExportService());
 
   // Auth Feature
   // Data sources
-  sl.registerLazySingleton<AuthRemoteDataSource>(
+  JustDi.registerLazySingleton<AuthRemoteDataSource>(
     () => AuthRemoteDataSourceImpl(
-      firebaseAuth: sl(),
-      googleSignIn: sl(),
-      firestore: sl(),
+      auth: JustDi.get(),
+      firestore: JustDi.get(),
     ),
   );
-  sl.registerLazySingleton<AuthLocalDataSource>(
-    () => AuthLocalDataSourceImpl(sharedPreferences: sl()),
+  JustDi.registerLazySingleton<AuthLocalDataSource>(
+    () => AuthLocalDataSourceImpl(storage: JustDi.get()),
   );
 
   // Repository
-  sl.registerLazySingleton<AuthRepository>(
+  JustDi.registerLazySingleton<AuthRepository>(
     () => AuthRepositoryImpl(
-      remoteDataSource: sl(),
-      localDataSource: sl(),
-      networkInfo: sl(),
+      remoteDataSource: JustDi.get(),
+      localDataSource: JustDi.get(),
+      networkInfo: JustDi.get(),
     ),
   );
 
   // Use cases
-  sl.registerLazySingleton(() => SignInWithEmailAndPassword(sl()));
-  sl.registerLazySingleton(() => SignUpWithEmailAndPassword(sl()));
-  sl.registerLazySingleton(() => SignInWithGoogle(sl()));
-  sl.registerLazySingleton(() => SignOut(sl()));
-  sl.registerLazySingleton(() => GetCurrentUser(sl()));
+  JustDi.registerLazySingleton(() => SignInWithEmailAndPassword(JustDi.get()));
+  JustDi.registerLazySingleton(() => SignUpWithEmailAndPassword(JustDi.get()));
+  JustDi.registerLazySingleton(() => SignInWithGoogle(JustDi.get()));
+  JustDi.registerLazySingleton(() => SignOut(JustDi.get()));
+  JustDi.registerLazySingleton(() => GetCurrentUser(JustDi.get()));
 
-  // Bloc
-  sl.registerFactory(
-    () => AuthBloc(
-      signInWithEmailAndPassword: sl(),
-      signUpWithEmailAndPassword: sl(),
-      signInWithGoogle: sl(),
-      signOut: sl(),
-      getCurrentUser: sl(),
+  // Controller — one session for the whole app
+  JustDi.registerLazySingleton(
+    () => AuthController(
+      signInWithEmailAndPassword: JustDi.get(),
+      signUpWithEmailAndPassword: JustDi.get(),
+      signInWithGoogle: JustDi.get(),
+      signOut: JustDi.get(),
+      getCurrentUser: JustDi.get(),
     ),
+    dispose: (controller) => controller.dispose(),
   );
 
   // Company Config Feature
   // Data sources
-  sl.registerLazySingleton<CompanyRemoteDataSource>(
-    () => CompanyRemoteDataSourceImpl(firestore: sl(), storage: sl()),
+  JustDi.registerLazySingleton<CompanyRemoteDataSource>(
+    () => CompanyRemoteDataSourceImpl(
+      firestore: JustDi.get(),
+      storage: JustDi.get(),
+    ),
   );
-  sl.registerLazySingleton<CompanyLocalDataSource>(
-    () => CompanyLocalDataSourceImpl(sharedPreferences: sl()),
+  JustDi.registerLazySingleton<CompanyLocalDataSource>(
+    () => CompanyLocalDataSourceImpl(storage: JustDi.get()),
   );
 
   // Repository
-  sl.registerLazySingleton<CompanyRepository>(
+  JustDi.registerLazySingleton<CompanyRepository>(
     () => CompanyRepositoryImpl(
-      remoteDataSource: sl(),
-      localDataSource: sl(),
-      networkInfo: sl(),
+      remoteDataSource: JustDi.get(),
+      localDataSource: JustDi.get(),
+      networkInfo: JustDi.get(),
     ),
   );
 
   // Use cases
-  sl.registerLazySingleton(() => CreateCompany(sl()));
-  sl.registerLazySingleton(() => UpdateCompany(sl()));
-  sl.registerLazySingleton(() => GetCompany(sl()));
-  sl.registerLazySingleton(() => UploadLogo(sl()));
+  JustDi.registerLazySingleton(() => CreateCompany(JustDi.get()));
+  JustDi.registerLazySingleton(() => UpdateCompany(JustDi.get()));
+  JustDi.registerLazySingleton(() => GetCompany(JustDi.get()));
+  JustDi.registerLazySingleton(() => UploadLogo(JustDi.get()));
 
-  // Bloc
-  sl.registerFactory(
-    () => CompanyBloc(
-      createCompany: sl(),
-      updateCompany: sl(),
-      getCompany: sl(),
-      uploadLogo: sl(),
+  // Controller — a new one per screen; the owner disposes it
+  JustDi.registerFactory(
+    () => CompanyController(
+      createCompany: JustDi.get(),
+      updateCompany: JustDi.get(),
+      getCompany: JustDi.get(),
+      uploadLogo: JustDi.get(),
     ),
   );
 
   // Invoice Feature
   // Data sources
-  sl.registerLazySingleton<InvoiceRemoteDataSource>(
-    () => InvoiceRemoteDataSourceImpl(firestore: sl()),
+  JustDi.registerLazySingleton<InvoiceRemoteDataSource>(
+    () => InvoiceRemoteDataSourceImpl(firestore: JustDi.get()),
   );
 
   // Repository
-  sl.registerLazySingleton<InvoiceRepository>(
-    () => InvoiceRepositoryImpl(remoteDataSource: sl(), networkInfo: sl()),
+  JustDi.registerLazySingleton<InvoiceRepository>(
+    () => InvoiceRepositoryImpl(
+      remoteDataSource: JustDi.get(),
+      networkInfo: JustDi.get(),
+    ),
   );
 
   // Use cases
-  sl.registerLazySingleton(() => CreateInvoice(sl()));
-  sl.registerLazySingleton(() => GetInvoices(sl()));
+  JustDi.registerLazySingleton(() => CreateInvoice(JustDi.get()));
+  JustDi.registerLazySingleton(() => GetInvoices(JustDi.get()));
 }

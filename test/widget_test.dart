@@ -1,30 +1,69 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+import 'dart:async';
 
+import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:invoice_generator/core/error/failures.dart';
+import 'package:invoice_generator/features/auth/domain/entities/user_entity.dart';
+import 'package:invoice_generator/features/auth/presentation/pages/login_page.dart';
+import 'package:just_di/just_di.dart';
+import 'package:mocktail/mocktail.dart';
 
-import 'package:invoice_generator/main.dart';
+import 'features/auth/presentation/controller/auth_controller_test.dart'
+    show MockAuthRepository, buildController;
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  late MockAuthRepository repository;
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  setUp(() {
+    repository = MockAuthRepository();
+    JustDi.registerSingleton(buildController(repository));
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+  tearDown(() => JustDi.reset());
+
+  Future<void> pumpLoginPage(WidgetTester tester) {
+    return tester.pumpWidget(const MaterialApp(home: LoginPage()));
+  }
+
+  Future<void> signIn(WidgetTester tester) async {
+    await tester.enterText(find.byType(TextFormField).at(0), 'test@example.com');
+    await tester.enterText(find.byType(TextFormField).at(1), 'secret123');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+  }
+
+  testWidgets('shows a spinner while signing in', (tester) async {
+    final response = Completer<Either<Failure, UserEntity>>();
+    when(
+      () => repository.signInWithEmailAndPassword(
+        email: any(named: 'email'),
+        password: any(named: 'password'),
+      ),
+    ).thenAnswer((_) => response.future);
+
+    await pumpLoginPage(tester);
+    await signIn(tester);
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    response.complete(const Left(AuthFailure('nope')));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('shows the error message when sign-in fails', (tester) async {
+    when(
+      () => repository.signInWithEmailAndPassword(
+        email: any(named: 'email'),
+        password: any(named: 'password'),
+      ),
+    ).thenAnswer((_) async => const Left(AuthFailure('Incorrect email or password.')));
+
+    await pumpLoginPage(tester);
+    await signIn(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Incorrect email or password.'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 }

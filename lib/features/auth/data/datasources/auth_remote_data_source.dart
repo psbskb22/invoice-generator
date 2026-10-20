@@ -1,6 +1,4 @@
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:google_sign_in/google_sign_in.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:just_firebase/just_firebase.dart';
 import '../../../../core/error/exceptions.dart';
 import '../models/user_model.dart';
 
@@ -26,37 +24,18 @@ abstract class AuthRemoteDataSource {
 }
 
 class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
-  final FirebaseAuth firebaseAuth;
-  final GoogleSignIn googleSignIn;
-  final FirebaseFirestore firestore;
+  final JustFirebaseAuth auth;
+  final JustFirestore firestore;
 
-  AuthRemoteDataSourceImpl({
-    required this.firebaseAuth,
-    required this.googleSignIn,
-    required this.firestore,
-  });
+  AuthRemoteDataSourceImpl({required this.auth, required this.firestore});
 
   @override
   Future<UserModel> signInWithEmailAndPassword({
     required String email,
     required String password,
   }) async {
-    try {
-      final userCredential = await firebaseAuth.signInWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-
-      if (userCredential.user == null) {
-        throw AuthException('Sign in failed');
-      }
-
-      return UserModel.fromFirebaseUser(userCredential.user!);
-    } on FirebaseAuthException catch (e) {
-      throw AuthException(e.message ?? 'Authentication failed');
-    } catch (e) {
-      throw AuthException('An unexpected error occurred');
-    }
+    final user = _userOrThrow(await auth.signInWithEmail(email, password));
+    return UserModel.fromJustUser(user);
   }
 
   @override
@@ -65,117 +44,60 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String password,
     String? displayName,
   }) async {
-    try {
-      final userCredential = await firebaseAuth.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
+    final user = _userOrThrow(
+      await auth.signUpWithEmail(email, password, displayName: displayName),
+    );
+    final userModel = UserModel.fromJustUser(user);
 
-      if (userCredential.user == null) {
-        throw AuthException('Sign up failed');
-      }
+    // Save user to Firestore
+    final error = await firestore.setDocument(
+      'users/${user.uid}',
+      userModel.toJson(),
+    );
+    if (error != null) throw AuthException(error.message);
 
-      // Update display name if provided
-      if (displayName != null) {
-        await userCredential.user!.updateDisplayName(displayName);
-        await userCredential.user!.reload();
-      }
-
-      final user = firebaseAuth.currentUser;
-      if (user == null) {
-        throw AuthException('Failed to get user after sign up');
-      }
-
-      final userModel = UserModel.fromFirebaseUser(user);
-
-      // Save user to Firestore
-      await firestore.collection('users').doc(user.uid).set(userModel.toJson());
-
-      return userModel;
-    } on FirebaseAuthException catch (e) {
-      throw AuthException(e.message ?? 'Authentication failed');
-    } catch (e) {
-      throw AuthException('An unexpected error occurred');
-    }
+    return userModel;
   }
 
   @override
   Future<UserModel> signInWithGoogle() async {
-    try {
-      final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
+    final user = _userOrThrow(await auth.signInWithGoogle());
+    final userModel = UserModel.fromJustUser(user);
 
-      if (googleUser == null) {
-        throw AuthException('Google sign in was cancelled');
-      }
-
-      final GoogleSignInAuthentication googleAuth =
-          await googleUser.authentication;
-
-      final credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
-        idToken: googleAuth.idToken,
-      );
-
-      final userCredential = await firebaseAuth.signInWithCredential(
-        credential,
-      );
-
-      if (userCredential.user == null) {
-        throw AuthException('Google sign in failed');
-      }
-
-      final userModel = UserModel.fromFirebaseUser(userCredential.user!);
-
-      // Check if user exists in Firestore, if not create
-      final userDoc = await firestore
-          .collection('users')
-          .doc(userCredential.user!.uid)
-          .get();
-
-      if (!userDoc.exists) {
-        await firestore
-            .collection('users')
-            .doc(userCredential.user!.uid)
-            .set(userModel.toJson());
-      }
-
-      return userModel;
-    } on FirebaseAuthException catch (e) {
-      throw AuthException(e.message ?? 'Google sign in failed');
-    } catch (e) {
-      throw AuthException('An unexpected error occurred during Google sign in');
+    // Check if user exists in Firestore, if not create
+    final path = 'users/${user.uid}';
+    switch (await firestore.getDocument(path, forceRefresh: true)) {
+      case FirestoreSuccess(value: null):
+        final error = await firestore.setDocument(path, userModel.toJson());
+        if (error != null) throw AuthException(error.message);
+      case FirestoreSuccess():
+        break;
+      case FirestoreFailure(:final error):
+        throw AuthException(error.message);
     }
+
+    return userModel;
   }
 
   @override
-  Future<void> signOut() async {
-    try {
-      await Future.wait([firebaseAuth.signOut(), googleSignIn.signOut()]);
-    } catch (e) {
-      throw AuthException('Sign out failed');
-    }
-  }
+  Future<void> signOut() => auth.signOut();
 
   @override
   Future<UserModel?> getCurrentUser() async {
-    try {
-      final user = firebaseAuth.currentUser;
-      if (user == null) return null;
-
-      return UserModel.fromFirebaseUser(user);
-    } catch (e) {
-      throw AuthException('Failed to get current user');
-    }
+    final user = await auth.confirmedUser();
+    return user == null ? null : UserModel.fromJustUser(user);
   }
 
   @override
   Future<void> resetPassword(String email) async {
-    try {
-      await firebaseAuth.sendPasswordResetEmail(email: email);
-    } on FirebaseAuthException catch (e) {
-      throw AuthException(e.message ?? 'Failed to send password reset email');
-    } catch (e) {
-      throw AuthException('An unexpected error occurred');
-    }
+    final error = await auth.sendPasswordResetEmail(email);
+    if (error != null) throw AuthException(error.message);
+  }
+
+  JustFirebaseUser _userOrThrow(AuthResult result) {
+    return switch (result) {
+      AuthSuccess(:final user) => user,
+      AuthFailure(:final error) => throw AuthException(error.message),
+    };
   }
 }
