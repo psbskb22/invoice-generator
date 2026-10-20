@@ -712,10 +712,9 @@ packages:
   just_database:
     dependency: "direct main"
     description:
-      name: just_database
-      sha256: "797689a4762f4d8d9f06cf0f98abbc83d11142ce22c5e4b41842cae2fa110ef8"
-      url: "https://pub.dev"
-    source: hosted
+      path: "packages/just_database"
+      relative: true
+    source: path
     version: "1.4.2"
   just_di:
     dependency: "direct main"
@@ -751,10 +750,9 @@ packages:
   just_storage:
     dependency: "direct main"
     description:
-      name: just_storage
-      sha256: "3f8ece6df297eb8ebf60dca0588efc2a0ad2fbd23ee59a6fb443b871811b6106"
-      url: "https://pub.dev"
-    source: hosted
+      path: "packages/just_storage"
+      relative: true
+    source: path
     version: "1.2.1"
   leak_tracker:
     dependency: transitive

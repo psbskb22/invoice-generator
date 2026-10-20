@@ -73,7 +73,7 @@ dependencies:
   # Other Utilities
   dartz: ^0.10.1
   uuid: ^4.5.1
-  go_router: 18.1.1
+  go_router: ^18.1.1
 
 dev_dependencies:
   flutter_test:
@@ -88,6 +88,17 @@ dev_dependencies:
   
   # Testing
   mocktail: ^1.0.4
+
+# Unreleased fixes in the local clones under packages/ (gitignored): one
+# shared storage instance per directory, no lost writes when saves overlap,
+# migrations on an opened database, ON DELETE CASCADE. Overriding also makes
+# just_firebase use them. Drop once just_storage 1.2.2 and just_database 1.5.0
+# are published.
+dependency_overrides:
+  just_database:
+    path: packages/just_database
+  just_storage:
+    path: packages/just_storage
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
