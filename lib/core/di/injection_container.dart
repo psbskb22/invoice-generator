@@ -4,6 +4,7 @@ import 'package:just_firebase/just_firebase.dart';
 import 'package:just_storage/just_storage.dart';
 
 import '../network/network_info.dart';
+import '../services/file_export_service.dart';
 import '../services/pdf_export_service.dart';
 import '../services/excel_export_service.dart';
 
@@ -51,6 +52,7 @@ Future<void> init({required JustSecureStorage secureStorage}) async {
   JustDi.registerLazySingleton<NetworkInfo>(
     () => NetworkInfoImpl(JustDi.get()),
   );
+  JustDi.registerLazySingleton(() => FileExportService());
   JustDi.registerLazySingleton(() => PdfExportService());
   JustDi.registerLazySingleton(() => ExcelExportService());
 
@@ -90,6 +92,7 @@ Future<void> init({required JustSecureStorage secureStorage}) async {
       signInWithGoogle: JustDi.get(),
       signOut: JustDi.get(),
       getCurrentUser: JustDi.get(),
+      googleSignInAvailable: FirebaseManager().auth.supportsGoogleSignIn,
     ),
     dispose: (controller) => controller.dispose(),
   );

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:just_firebase/just_firebase.dart';
 import '../../../../core/error/exceptions.dart';
 import '../models/company_model.dart';
@@ -7,7 +8,7 @@ abstract class CompanyRemoteDataSource {
   Future<CompanyModel> updateCompany(CompanyModel company);
   Future<CompanyModel?> getCompany(String userId);
   Future<void> deleteCompany(String companyId);
-  Future<String> uploadLogo(String filePath);
+  Future<String> uploadLogo(Uint8List bytes, String fileName);
 }
 
 class CompanyRemoteDataSourceImpl implements CompanyRemoteDataSource {
@@ -67,14 +68,30 @@ class CompanyRemoteDataSourceImpl implements CompanyRemoteDataSource {
   }
 
   @override
-  Future<String> uploadLogo(String filePath) async {
-    final fileName =
-        '${DateTime.now().millisecondsSinceEpoch}_${Uri.file(filePath).pathSegments.last}';
+  Future<String> uploadLogo(Uint8List bytes, String fileName) async {
+    // Bytes rather than a path, so this also works on the web.
+    final path =
+        'company_logos/${DateTime.now().millisecondsSinceEpoch}_$fileName';
 
-    return switch (await storage.uploadFile('company_logos/$fileName', filePath)) {
+    return switch (await storage.uploadBytes(
+      path,
+      bytes,
+      contentType: _imageContentType(fileName),
+    )) {
       StorageSuccess(:final value) => value.downloadUrl,
       StorageFailure(:final error) =>
         throw StorageException('Failed to upload logo: ${error.message}'),
+    };
+  }
+
+  static String? _imageContentType(String fileName) {
+    final extension = fileName.split('.').last.toLowerCase();
+    return switch (extension) {
+      'png' => 'image/png',
+      'jpg' || 'jpeg' => 'image/jpeg',
+      'webp' => 'image/webp',
+      'gif' => 'image/gif',
+      _ => null,
     };
   }
 }

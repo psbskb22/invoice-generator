@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import 'package:flutter/foundation.dart';
 import '../../../../core/error/exceptions.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/network/network_info.dart';
@@ -105,13 +106,16 @@ class CompanyRepositoryImpl implements CompanyRepository {
   }
 
   @override
-  Future<Either<Failure, String>> uploadLogo(String filePath) async {
+  Future<Either<Failure, String>> uploadLogo(
+    Uint8List bytes,
+    String fileName,
+  ) async {
     if (!await networkInfo.isConnected) {
       return const Left(NetworkFailure('No internet connection'));
     }
 
     try {
-      final logoUrl = await remoteDataSource.uploadLogo(filePath);
+      final logoUrl = await remoteDataSource.uploadLogo(bytes, fileName);
       return Right(logoUrl);
     } on StorageException catch (e) {
       return Left(StorageFailure(e.message));

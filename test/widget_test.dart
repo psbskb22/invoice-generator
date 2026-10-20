@@ -32,6 +32,21 @@ void main() {
     await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
   }
 
+  testWidgets('offers Google sign-in only where it is available', (
+    tester,
+  ) async {
+    await pumpLoginPage(tester);
+    expect(find.text('Sign in with Google'), findsOneWidget);
+
+    JustDi.reset();
+    JustDi.registerSingleton(
+      buildController(repository, googleSignInAvailable: false),
+    );
+    await tester.pumpWidget(const SizedBox());
+    await pumpLoginPage(tester);
+    expect(find.text('Sign in with Google'), findsNothing);
+  });
+
   testWidgets('shows a spinner while signing in', (tester) async {
     final response = Completer<Either<Failure, UserEntity>>();
     when(

@@ -1,11 +1,11 @@
-import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter/foundation.dart';
 import 'package:syncfusion_flutter_xlsio/xlsio.dart' hide Column;
 import '../../features/invoice/domain/entities/invoice_entity.dart';
 import 'package:intl/intl.dart';
 
+/// Builds Excel workbooks in memory; [FileExportService] saves them.
 class ExcelExportService {
-  Future<File> exportInvoicesToExcel(List<InvoiceEntity> invoices) async {
+  Future<Uint8List> exportInvoicesToExcel(List<InvoiceEntity> invoices) async {
     final Workbook workbook = Workbook();
     final Worksheet sheet = workbook.worksheets[0];
     sheet.name = 'Invoices';
@@ -67,16 +67,10 @@ class ExcelExportService {
     final List<int> bytes = workbook.saveAsStream();
     workbook.dispose();
 
-    final directory = await getApplicationDocumentsDirectory();
-    final file = File(
-      '${directory.path}/invoices_${DateTime.now().millisecondsSinceEpoch}.xlsx',
-    );
-    await file.writeAsBytes(bytes);
-
-    return file;
+    return Uint8List.fromList(bytes);
   }
 
-  Future<File> exportInvoiceDetailsToExcel(InvoiceEntity invoice) async {
+  Future<Uint8List> exportInvoiceDetailsToExcel(InvoiceEntity invoice) async {
     final Workbook workbook = Workbook();
     final Worksheet sheet = workbook.worksheets[0];
     sheet.name = 'Invoice Details';
@@ -189,13 +183,7 @@ class ExcelExportService {
     final List<int> bytes = workbook.saveAsStream();
     workbook.dispose();
 
-    final directory = await getApplicationDocumentsDirectory();
-    final file = File(
-      '${directory.path}/invoice_${invoice.invoiceNumber}.xlsx',
-    );
-    await file.writeAsBytes(bytes);
-
-    return file;
+    return Uint8List.fromList(bytes);
   }
 
   void _setHeaderCell(Worksheet sheet, int row, String label, String value) {

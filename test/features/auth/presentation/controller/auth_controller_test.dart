@@ -14,13 +14,17 @@ import 'package:mocktail/mocktail.dart';
 
 class MockAuthRepository extends Mock implements AuthRepository {}
 
-AuthController buildController(AuthRepository repository) {
+AuthController buildController(
+  AuthRepository repository, {
+  bool googleSignInAvailable = true,
+}) {
   return AuthController(
     signInWithEmailAndPassword: SignInWithEmailAndPassword(repository),
     signUpWithEmailAndPassword: SignUpWithEmailAndPassword(repository),
     signInWithGoogle: SignInWithGoogle(repository),
     signOut: SignOut(repository),
     getCurrentUser: GetCurrentUser(repository),
+    googleSignInAvailable: googleSignInAvailable,
   );
 }
 

@@ -1,14 +1,14 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
-import 'package:path_provider/path_provider.dart';
 import '../../features/company_config/domain/entities/company_entity.dart';
 import '../../features/invoice/domain/entities/invoice_entity.dart';
 import 'package:intl/intl.dart';
 
+/// Builds invoice PDFs in memory; [FileExportService] saves, shares or
+/// prints them.
 class PdfExportService {
-  Future<File> generateInvoicePdf({
+  Future<Uint8List> generateInvoicePdf({
     required InvoiceEntity invoice,
     required CompanyEntity company,
   }) async {
@@ -233,10 +233,7 @@ class PdfExportService {
       ),
     );
 
-    final directory = await getApplicationDocumentsDirectory();
-    final file = File('${directory.path}/invoice_${invoice.invoiceNumber}.pdf');
-    await file.writeAsBytes(await pdf.save());
-    return file;
+    return pdf.save();
   }
 
   pw.Widget _buildTableCell(String text, {bool isHeader = false}) {
@@ -277,19 +274,6 @@ class PdfExportService {
           ),
         ],
       ),
-    );
-  }
-
-  Future<void> sharePdf(File file) async {
-    await Printing.sharePdf(
-      bytes: await file.readAsBytes(),
-      filename: file.path.split('/').last,
-    );
-  }
-
-  Future<void> printPdf(File file) async {
-    await Printing.layoutPdf(
-      onLayout: (PdfPageFormat format) async => file.readAsBytes(),
     );
   }
 }

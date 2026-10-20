@@ -24,7 +24,11 @@ class AuthController {
     required this._signInWithGoogle,
     required this._signOut,
     required this._getCurrentUser,
+    required this.googleSignInAvailable,
   });
+
+  /// Whether this platform offers Google sign-in.
+  final bool googleSignInAvailable;
 
   final Signal<AuthState> state = Signal(
     const AuthInitial(),

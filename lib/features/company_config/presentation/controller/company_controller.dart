@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:just_signals/just_signals.dart';
 import '../../domain/entities/company_entity.dart';
 import '../../domain/usecases/create_company.dart';
@@ -58,10 +59,10 @@ class CompanyController {
     );
   }
 
-  Future<void> uploadLogo(String filePath) async {
+  Future<void> uploadLogo(Uint8List bytes, String fileName) async {
     state.value = const LogoUploading();
 
-    final result = await _uploadLogo(UploadLogoParams(filePath));
+    final result = await _uploadLogo(UploadLogoParams(bytes, fileName));
 
     state.value = result.fold(
       (failure) => CompanyError(failure.message),

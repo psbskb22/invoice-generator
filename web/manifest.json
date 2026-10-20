@@ -1,12 +1,12 @@
 {
-    "name": "invoice_generator",
-    "short_name": "invoice_generator",
+    "name": "Invoice Generator",
+    "short_name": "Invoices",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#FFFFFF",
+    "theme_color": "#4F46E5",
+    "description": "Create GST invoices, quotes and receipts, and track payments.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

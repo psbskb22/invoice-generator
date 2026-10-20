@@ -90,9 +90,11 @@ lib/
    ```
 
 4. **Set up Firebase**
-   Follow the instructions in [FIREBASE_SETUP.md](FIREBASE_SETUP.md)
+   The Firebase config files are gitignored. Generate them with
+   `flutterfire configure` as described in [FIREBASE_SETUP.md](FIREBASE_SETUP.md).
 
-5. **Run the app**
+5. **Run the app** on Android, web (`-d chrome`), Windows (`-d windows`),
+   macOS (`-d macos`) or iOS:
    ```bash
    flutter run
    ```
