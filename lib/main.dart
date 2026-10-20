@@ -28,6 +28,15 @@ void main() async {
     config: const JustFirebaseConfig(
       enableAnalytics: false,
       enableRemoteConfig: false,
+      // Google sign-in on Windows: an OAuth "Desktop app" client, passed
+      // with --dart-define-from-file=google_desktop.env (see
+      // google_desktop.env.example). Without it the Google button is hidden
+      // there.
+      desktopGoogleClientId: String.fromEnvironment('GOOGLE_DESKTOP_CLIENT_ID'),
+      desktopGoogleClientSecret: String.fromEnvironment(
+        'GOOGLE_DESKTOP_CLIENT_SECRET',
+      ),
+      appName: 'Invoice Generator',
     ),
     secureStorage: secureStorage,
   );

@@ -40,7 +40,7 @@ This writes `lib/firebase_options.dart`, `android/app/google-services.json` and
 | Android | For Google sign-in, add the SHA-1 and SHA-256 fingerprints (`cd android` then `./gradlew signingReport`) under Project settings → your Android app, then run `flutterfire configure` again so `google-services.json` includes the OAuth clients. |
 | iOS / macOS | For Google sign-in, add `GIDClientID` and the reversed client ID URL scheme to `ios/Runner/Info.plist` and `macos/Runner/Info.plist` (see the google_sign_in_ios README). On macOS, open `macos/Runner.xcworkspace` in Xcode → Runner → Signing & Capabilities, pick your team and add **Keychain Sharing**: Firebase Auth keeps the session in the keychain. Network and file-access entitlements are already set. |
 | Web | Works as is. Images loaded from Storage need CORS on the bucket: `gsutil cors set cors.json gs://invoice-generator-334e5.firebasestorage.app`. |
-| Windows | Works through Firebase's C++ desktop SDK, which Firebase labels beta. Google sign-in on Windows comes in a later phase; until then the button is hidden. |
+| Windows | Works through Firebase's C++ desktop SDK, which Firebase labels beta. For Google sign-in, see [Google sign-in on Windows](#google-sign-in-on-windows); without it the Google button is hidden. |
 | Linux | Not supported yet (no Firebase SDK). |
 
 ## 5. Security rules
@@ -80,3 +80,26 @@ Every record carries `updatedAt` (device time, decides conflicts),
 `deletedAt` (deletions are kept as tombstones) and `syncedAt` (server time,
 used to pull changes). The app keeps a full copy of the business in a local
 just_database per signed-in user and syncs in the background.
+
+## Google sign-in on Windows
+
+google_sign_in has no Windows support, so the app signs in through the
+system browser instead (OAuth for native apps with a loopback redirect and
+PKCE, in just_firebase). It needs its own OAuth client:
+
+1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
+   for the Firebase project → **Create credentials → OAuth client ID** →
+   application type **Desktop app**. Google treats a desktop client's secret
+   as public, so it is fine to build it into the app.
+2. Copy `google_desktop.env.example` to `google_desktop.env` (gitignored by
+   `*.env`) and fill in `GOOGLE_DESKTOP_CLIENT_ID` and
+   `GOOGLE_DESKTOP_CLIENT_SECRET`.
+3. Run or build with the file:
+   ```bash
+   flutter run -d windows --dart-define-from-file=google_desktop.env
+   flutter build windows --dart-define-from-file=google_desktop.env
+   ```
+
+Clicking **Continue with Google** opens the browser; after choosing an
+account, the tab says you can return to Invoice Generator and the app is
+signed in. Google must be enabled under Authentication → Sign-in method.

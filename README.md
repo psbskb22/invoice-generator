@@ -16,7 +16,8 @@ GST invoicing for Indian businesses on Android, iOS, web, Windows and macOS. It 
   - Each account's data lives in a local just_database and syncs with
     Firestore when online; the last edit wins
 - **Sign-in**
-  - Email and password everywhere; Google on Android, iOS, macOS and web
+  - Email and password everywhere; Google on Android, iOS, macOS, web and
+    Windows (through the browser; see [FIREBASE_SETUP.md](FIREBASE_SETUP.md))
 - **GST invoicing**
   - Business profile: GSTIN (checked, sets the state), registration type,
     PAN, address, bank and UPI details
@@ -60,8 +61,8 @@ GST invoicing for Indian businesses on Android, iOS, web, Windows and macOS. It 
   - Every report exports to Excel, and each table to CSV
 
 ### 🚧 Next
-See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): Windows
-Google sign-in, then Linux.
+Linux, which needs a REST backend in just_firebase; see
+[docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
 
 ## Architecture
 
