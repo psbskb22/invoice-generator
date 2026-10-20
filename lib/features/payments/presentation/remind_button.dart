@@ -11,10 +11,18 @@ import '../domain/payment_reminder.dart';
 /// Sends a payment reminder through the user's own WhatsApp or email, or
 /// copies the message to paste anywhere.
 class RemindButton extends StatelessWidget {
-  const RemindButton({super.key, required this.invoice, required this.balance});
+  const RemindButton({
+    super.key,
+    required this.invoice,
+    required this.balance,
+    this.compact = false,
+  });
 
   final Document invoice;
   final InvoiceBalance balance;
+
+  /// An icon alone, for list rows.
+  final bool compact;
 
   PaymentReminder get _reminder => PaymentReminder(
     invoice: invoice,
@@ -69,12 +77,21 @@ class RemindButton extends StatelessWidget {
           child: const Text('Copy message'),
         ),
       ],
-      builder: (context, controller, _) => OutlinedButton.icon(
-        onPressed: () =>
-            controller.isOpen ? controller.close() : controller.open(),
-        icon: const Icon(Icons.notifications_active_outlined),
-        label: const Text('Remind'),
-      ),
+      builder: (context, controller, _) {
+        void toggle() =>
+            controller.isOpen ? controller.close() : controller.open();
+        return compact
+            ? IconButton(
+                tooltip: 'Remind',
+                icon: const Icon(Icons.notifications_active_outlined),
+                onPressed: toggle,
+              )
+            : OutlinedButton.icon(
+                onPressed: toggle,
+                icon: const Icon(Icons.notifications_active_outlined),
+                label: const Text('Remind'),
+              );
+      },
     );
   }
 }

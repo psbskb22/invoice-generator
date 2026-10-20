@@ -18,6 +18,25 @@ abstract final class Money {
   /// `1,23,456.78`, for tables where the column already says ₹.
   static String plain(int paise) => _plain.format(paise / 100);
 
+  /// `₹950`, `₹45K`, `₹1.2L`, `₹3.4Cr`: the Indian short forms, for chart
+  /// axes and headline figures.
+  static String compact(int paise) {
+    final rupees = paise / 100;
+    final size = rupees.abs();
+    final sign = rupees < 0 ? '-' : '';
+    String short(double value, String unit) {
+      final text = value >= 100
+          ? value.toStringAsFixed(0)
+          : value.toStringAsFixed(1);
+      return '$sign₹${text.endsWith('.0') ? text.substring(0, text.length - 2) : text}$unit';
+    }
+
+    if (size >= 1e7) return short(size / 1e7, 'Cr');
+    if (size >= 1e5) return short(size / 1e5, 'L');
+    if (size >= 1e3) return short(size / 1e3, 'K');
+    return '$sign₹${size.round()}';
+  }
+
   /// `1234.5` style text for editing: no grouping, no trailing zeros.
   static String editable(int paise) {
     final rupees = paise ~/ 100;

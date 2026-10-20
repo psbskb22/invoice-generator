@@ -51,9 +51,17 @@ GST invoicing for Indian businesses on Android, iOS, web, Windows and macOS. It 
     or issued automatically; invoices missed while the app was closed are
     made when it next opens, once per run even across devices
 
+- **Dashboard and reports**
+  - Sales this month and year, collections, what is outstanding and
+    overdue, a monthly chart, top customers and the latest invoices
+  - Sales summary, receivables ageing, and GSTR-1 (B2B, B2CL, B2CS, credit
+    notes, HSN summary, documents issued) and GSTR-3B outward-supply
+    figures for any month, quarter or year
+  - Every report exports to Excel, and each table to CSV
+
 ### 🚧 Next
-See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): dashboard
-and reports, Windows Google sign-in.
+See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): Windows
+Google sign-in, then Linux.
 
 ## Architecture
 
@@ -88,6 +96,7 @@ lib/
 - **Dependency Injection**: just_di
 - **Functional Programming**: Dartz
 - **Routing**: go_router
+- **Charts**: fl_chart
 - **PDF**: pdf and printing, with Noto Sans bundled for ₹
 - **Excel Generation**: syncfusion_flutter_xlsio
 

@@ -26,6 +26,15 @@ void main() {
       expect(Money.parse('1.2.3'), isNull);
     });
 
+    test('compact amounts use thousands, lakh and crore', () {
+      expect(Money.compact(95000), '₹950');
+      expect(Money.compact(4500000), '₹45K');
+      expect(Money.compact(12000000), '₹1.2L');
+      expect(Money.compact(10000000), '₹1L');
+      expect(Money.compact(3400000000), '₹3.4Cr');
+      expect(Money.compact(-250000), '-₹2.5K');
+    });
+
     test('editable text drops grouping and trailing zeros', () {
       expect(Money.editable(123450), '1234.5');
       expect(Money.editable(123400), '1234');

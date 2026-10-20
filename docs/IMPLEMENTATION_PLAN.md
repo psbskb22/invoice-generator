@@ -2,7 +2,7 @@
 
 Status: **approved** (2026-10-20). Linux is deferred; everything else is in scope.
 
-Progress: phases 0–6 are done (2026-10-21). Where the build differs from this plan, the plan has been updated and the change is marked *Changed*.
+Progress: phases 0–7 are done (2026-10-21). Where the build differs from this plan, the plan has been updated and the change is marked *Changed*.
 
 ## 1. Decisions so far
 

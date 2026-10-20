@@ -11,6 +11,7 @@ import '../features/business/presentation/pages/business_setup_page.dart';
 import '../features/business/presentation/pages/session_offline_page.dart';
 import '../features/business/presentation/pages/settings_page.dart';
 import '../features/customers/presentation/customers_page.dart';
+import '../features/dashboard/presentation/dashboard_page.dart';
 import '../features/documents/domain/document.dart';
 import '../features/documents/presentation/document_routes.dart';
 import '../features/documents/presentation/documents_page.dart';
@@ -19,9 +20,9 @@ import '../features/documents/presentation/pdf/document_pdf_page.dart';
 import '../features/items/presentation/items_page.dart';
 import '../features/payments/presentation/payments_page.dart';
 import '../features/recurring/presentation/recurring_page.dart';
+import '../features/reports/presentation/reports_page.dart';
 import 'shell/app_destination.dart';
 import 'shell/app_shell.dart';
-import 'shell/section_placeholder.dart';
 import 'widgets/list_detail_layout.dart';
 
 abstract final class AppRoutes {
@@ -150,8 +151,11 @@ GoRouter createRouter(AuthController auth, SessionController session) {
         builder: (context, state, child) =>
             AppShell(location: state.uri.path, child: child),
         routes: [
-          for (final destination in AppDestination.values)
-            if (!_built.contains(destination)) _placeholderRoute(destination),
+          GoRoute(
+            path: AppDestination.dashboard.path,
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: DashboardPage()),
+          ),
           for (final type in DocumentType.values) _documentRoutes(type),
           GoRoute(
             path: AppDestination.recurring.path,
@@ -203,6 +207,10 @@ GoRouter createRouter(AuthController auth, SessionController session) {
             pageBuilder: (_, _) => const NoTransitionPage(child: ItemsPage()),
           ),
           GoRoute(
+            path: AppDestination.reports.path,
+            pageBuilder: (_, _) => const NoTransitionPage(child: ReportsPage()),
+          ),
+          GoRoute(
             path: AppDestination.settings.path,
             pageBuilder: (_, _) =>
                 const NoTransitionPage(child: SettingsPage()),
@@ -212,24 +220,6 @@ GoRouter createRouter(AuthController auth, SessionController session) {
     ],
   );
 }
-
-/// Sections with real screens; the rest show a placeholder until built.
-const _built = {
-  AppDestination.invoices,
-  AppDestination.quotes,
-  AppDestination.creditNotes,
-  AppDestination.recurring,
-  AppDestination.payments,
-  AppDestination.customers,
-  AppDestination.items,
-  AppDestination.settings,
-};
-
-GoRoute _placeholderRoute(AppDestination destination) => GoRoute(
-  path: destination.path,
-  pageBuilder: (_, _) =>
-      NoTransitionPage(child: SectionPlaceholder(destination: destination)),
-);
 
 /// List, detail, new and edit routes for one document type. Children stack
 /// on their parents, so the system back button returns to the list.
