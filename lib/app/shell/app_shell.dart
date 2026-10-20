@@ -8,6 +8,7 @@ import '../../core/layout/window_size.dart';
 import '../../features/auth/presentation/controller/auth_controller.dart';
 import '../../features/auth/presentation/controller/auth_state.dart';
 import 'app_destination.dart';
+import 'sync_status_indicator.dart';
 
 /// Frame around every signed-in screen: a bottom bar on phones, a rail on
 /// tablets and small windows, a sidebar on desktop.
@@ -227,7 +228,14 @@ class _SidebarShell extends StatelessWidget {
                   ),
                   const Divider(),
                   const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
+                    padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: SyncStatusIndicator(),
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
                     child: _AccountTile(),
                   ),
                 ],
@@ -303,6 +311,13 @@ Future<void> _showMore(BuildContext context, List<AppDestination> shown) {
                 },
               ),
           const Divider(),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SyncStatusIndicator(),
+            ),
+          ),
           const _AccountTile(),
         ],
       ),

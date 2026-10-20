@@ -9,6 +9,8 @@ import 'package:just_storage/just_storage.dart';
 import 'app/router.dart';
 import 'app/theme.dart';
 import 'core/di/injection_container.dart' as di;
+import 'core/session/session_controller.dart';
+import 'core/sync/sync_triggers.dart';
 import 'features/auth/presentation/controller/auth_controller.dart';
 import 'firebase_options.dart';
 
@@ -42,7 +44,8 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   final _auth = JustDi.get<AuthController>();
-  late final GoRouter _router = createRouter(_auth);
+  final _session = JustDi.get<SessionController>();
+  late final GoRouter _router = createRouter(_auth, _session);
 
   @override
   void initState() {
@@ -65,6 +68,11 @@ class _MyAppState extends State<MyApp> {
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,
       routerConfig: _router,
+      builder: (context, child) => SyncTriggers(
+        session: _session,
+        network: JustDi.get(),
+        child: child!,
+      ),
     );
   }
 }

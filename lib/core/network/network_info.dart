@@ -2,6 +2,9 @@ import 'package:internet_connection_checker_plus/internet_connection_checker_plu
 
 abstract class NetworkInfo {
   Future<bool> get isConnected;
+
+  /// Emits whenever connectivity changes: `true` once online again.
+  Stream<bool> get onStatusChange;
 }
 
 class NetworkInfoImpl implements NetworkInfo {
@@ -11,4 +14,9 @@ class NetworkInfoImpl implements NetworkInfo {
 
   @override
   Future<bool> get isConnected => connectionChecker.hasInternetAccess;
+
+  @override
+  Stream<bool> get onStatusChange => connectionChecker.onStatusChange.map(
+    (status) => status == InternetStatus.connected,
+  );
 }

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/session/session_controller.dart';
 import '../features/auth/presentation/controller/auth_controller.dart';
 import '../features/auth/presentation/controller/auth_state.dart';
 import '../features/auth/presentation/pages/login_page.dart';
 import '../features/auth/presentation/pages/reset_password_page.dart';
 import '../features/auth/presentation/pages/sign_up_page.dart';
+import '../features/business/presentation/pages/business_setup_page.dart';
+import '../features/business/presentation/pages/session_offline_page.dart';
 import 'shell/app_destination.dart';
 import 'shell/app_shell.dart';
 import 'shell/section_placeholder.dart';
@@ -15,18 +18,24 @@ abstract final class AppRoutes {
   static const signIn = '/sign-in';
   static const signUp = '/sign-up';
   static const resetPassword = '/reset-password';
+  static const setup = '/setup';
+  static const offline = '/offline';
   static const home = '/dashboard';
 
   static const public = {signIn, signUp, resetPassword};
+
+  /// Screens for a signed-in user whose session is not ready yet.
+  static const sessionGates = {splash, setup, offline};
 }
 
-/// Where the router should go for [uri], given the auth state; `null` keeps
-/// the current location.
+/// Where the router should go for [uri], given the auth and session state;
+/// `null` keeps the current location.
 ///
 /// [resolved] is false until the first sign-in check finishes. Until then
 /// every location waits on the splash screen, remembering where it was going.
-String? authRedirect({
+String? appRedirect({
   required AuthState auth,
+  required SessionState session,
   required bool resolved,
   required Uri uri,
 }) {
@@ -46,7 +55,24 @@ String? authRedirect({
     return _withFrom(AppRoutes.signIn, target);
   }
 
-  if (onPublicPage || path == AppRoutes.splash) return from ?? AppRoutes.home;
+  // Signed in: the session decides.
+  final gate = switch (session) {
+    SessionReady() => null,
+    SessionNeedsBusiness() => AppRoutes.setup,
+    SessionNeedsNetwork() || SessionFailed() => AppRoutes.offline,
+    SessionOpening() || SessionClosed() => AppRoutes.splash,
+  };
+  if (gate != null) {
+    if (path == gate) return null;
+    final target = onPublicPage || AppRoutes.sessionGates.contains(path)
+        ? from
+        : _target(uri);
+    return _withFrom(gate, target);
+  }
+
+  if (onPublicPage || AppRoutes.sessionGates.contains(path)) {
+    return from ?? AppRoutes.home;
+  }
   return null;
 }
 
@@ -68,12 +94,12 @@ String? _safeFrom(String? from) {
   return from;
 }
 
-GoRouter createRouter(AuthController auth) {
+GoRouter createRouter(AuthController auth, SessionController session) {
   var resolved = false;
 
   return GoRouter(
     initialLocation: AppRoutes.home,
-    refreshListenable: auth.state,
+    refreshListenable: Listenable.merge([auth.state, session.state]),
     redirect: (context, state) {
       final current = auth.state.value;
       if (current is Authenticated ||
@@ -81,7 +107,12 @@ GoRouter createRouter(AuthController auth) {
           current is AuthError) {
         resolved = true;
       }
-      return authRedirect(auth: current, resolved: resolved, uri: state.uri);
+      return appRedirect(
+        auth: current,
+        session: session.state.value,
+        resolved: resolved,
+        uri: state.uri,
+      );
     },
     routes: [
       GoRoute(path: '/', redirect: (_, _) => AppRoutes.home),
@@ -96,6 +127,14 @@ GoRouter createRouter(AuthController auth) {
       GoRoute(
         path: AppRoutes.resetPassword,
         builder: (_, _) => const ResetPasswordPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.setup,
+        builder: (_, _) => const BusinessSetupPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.offline,
+        builder: (_, _) => const SessionOfflinePage(),
       ),
       ShellRoute(
         builder: (context, state, child) =>
