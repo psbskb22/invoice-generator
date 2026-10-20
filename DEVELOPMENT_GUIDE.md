@@ -27,14 +27,14 @@ Each feature follows:
 features/[feature_name]/
 ├── data/
 │   ├── datasources/              # Remote & Local data sources
-│   ├── models/                   # Data models (JSON & Isar)
+│   ├── models/                   # Data models (JSON & SQL)
 │   └── repositories/             # Repository implementations
 ├── domain/
 │   ├── entities/                 # Business entities
 │   ├── repositories/             # Repository contracts
 │   └── usecases/                 # Business logic
 └── presentation/
-    ├── bloc/                     # State management
+    ├── controller/               # State management (just_signals)
     ├── pages/                    # UI screens
     └── widgets/                  # Reusable widgets
 ```
@@ -77,14 +77,14 @@ features/[feature_name]/
 
 - **Data Persistence**
   - Firebase Firestore for cloud storage
-  - Shared Preferences for local caching
-  - Isar database schema (ready for offline mode)
+  - Encrypted local caching (just_storage)
+  - just_database schema (ready for offline mode)
 
 **Files:**
 - Domain: `lib/features/company_config/domain/`
 - Data: `lib/features/company_config/data/`
-- Presentation: `lib/features/company_config/presentation/bloc/`
-- Isar Model: `lib/features/company_config/data/models/company_isar_model.dart`
+- Presentation: `lib/features/company_config/presentation/controller/`
+- SQL Model: `lib/features/company_config/data/models/company_sql_model.dart`
 
 ### ✅ Invoice Management (Complete)
 - **Invoice Creation & Management**
@@ -115,7 +115,7 @@ features/[feature_name]/
 **Files:**
 - Domain: `lib/features/invoice/domain/`
 - Data: `lib/features/invoice/data/`
-- Isar Model: `lib/features/invoice/data/models/invoice_isar_model.dart`
+- SQL Model: `lib/features/invoice/data/models/invoice_sql_model.dart`
 
 ### ✅ PDF Export (Complete)
 - **Professional PDF Generation**
@@ -149,41 +149,36 @@ features/[feature_name]/
 
 **File:** `lib/core/services/excel_export_service.dart`
 
-### ✅ Local Storage with Isar (Schema Ready)
-- **Isar Database Schemas**
-  - Company configuration schema
-  - Invoice schema with embedded items
+### ✅ Local Storage with just_database (Schema Ready)
+- **just_database Schema** (`lib/core/database/database_helper.dart`)
+  - Company configuration table
+  - Invoice and invoice item tables (items are deleted with their invoice)
   - Sync status tracking
   - Indexed fields for fast queries
 
-**Schema Files:**
-- `lib/features/company_config/data/models/company_isar_model.dart`
-- `lib/features/invoice/data/models/invoice_isar_model.dart`
-
-**To Generate Isar Files:**
-```bash
-flutter pub run build_runner build --delete-conflicting-outputs
-```
+**Model Files:**
+- `lib/features/company_config/data/models/company_sql_model.dart`
+- `lib/features/invoice/data/models/invoice_sql_model.dart`
 
 ## State Management
 
-Using **BLoC Pattern** (Business Logic Component):
-- `flutter_bloc` for state management
-- Events for user actions
-- States for UI updates
+Using **signal-based controllers** with `just_signals`:
+- Each controller exposes a `Signal` of sealed state classes
+- Methods for user actions (no event classes)
+- Pages rebuild with `SignalBuilder` and listen to the signal for one-off effects (snackbars, navigation)
 - Separation of business logic from UI
 
-**BLoCs Implemented:**
-- AuthBloc: Authentication state
-- CompanyBloc: Company configuration state
-- (InvoiceBloc: Ready for implementation)
+**Controllers Implemented:**
+- AuthController: Authentication state (app-wide)
+- CompanyController: Company configuration state
+- (InvoiceController: Ready for implementation)
 
 ## Dependency Injection
 
-Using **GetIt** for dependency injection:
+Using **just_di** for dependency injection:
 - Centralized in `lib/core/di/injection_container.dart`
 - Singleton instances for repositories and data sources
-- Factory instances for BLoCs
+- AuthController is a lazy singleton; other controllers are factories
 - Easy testability with mock injection
 
 ## Testing
@@ -266,20 +261,23 @@ service firebase.storage {
 ## Running the Application
 
 ### Prerequisites:
-- Flutter SDK 3.10+
-- Dart SDK 3.10+
+- Flutter SDK 3.47.6 (pinned in `.fvmrc`)
+- Dart SDK 3.13+
 - Firebase project configured
 - Android/iOS development setup
 
 ### Steps:
-1. **Install dependencies:**
+1. **Fetch just_firebase:**
+   The app depends on a local checkout of
+   [just_firebase](https://github.com/just-unknown-dev/just-firebase) in
+   `packages/` (gitignored):
    ```bash
-   flutter pub get
+   git clone -b release/0.2.0 https://github.com/just-unknown-dev/just-firebase.git packages/just_firebase
    ```
 
-2. **Generate Isar files:**
+2. **Install dependencies:**
    ```bash
-   flutter pub run build_runner build --delete-conflicting-outputs
+   flutter pub get
    ```
 
 3. **Configure Firebase:**

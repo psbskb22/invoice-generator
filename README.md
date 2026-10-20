@@ -12,8 +12,8 @@ A professional Flutter application for generating and managing invoices with Fir
   
 - **Clean Architecture**
   - Separation of concerns (Domain, Data, Presentation layers)
-  - Dependency injection using GetIt
-  - BLoC pattern for state management
+  - Dependency injection using just_di
+  - Signal-based state management with just_signals
 
 - **Modern UI**
   - Material Design 3
@@ -23,7 +23,7 @@ A professional Flutter application for generating and managing invoices with Fir
 ### 🚧 In Progress
 - Company configuration (name, logo, GST number)
 - Invoice management (create, edit, list, view)
-- Local storage with Isar
+- Local storage with just_database
 - PDF and Excel export functionality
 - Comprehensive test coverage
 
@@ -43,7 +43,7 @@ lib/
 │   ├── auth/              # Authentication feature
 │   │   ├── data/          # Data sources and models
 │   │   ├── domain/        # Entities, repositories, use cases
-│   │   └── presentation/  # UI (BLoC, pages, widgets)
+│   │   └── presentation/  # UI (controllers, pages, widgets)
 │   ├── company_config/    # Company configuration (coming soon)
 │   └── invoice/           # Invoice management (coming soon)
 └── pages/                 # Shared pages
@@ -51,11 +51,12 @@ lib/
 
 ## Tech Stack
 
-- **Framework**: Flutter 3.10+
-- **State Management**: flutter_bloc
-- **Backend**: Firebase (Auth, Firestore, Storage)
-- **Local Database**: Isar
-- **Dependency Injection**: GetIt
+- **Framework**: Flutter 3.47.6 (pinned with FVM)
+- **State Management**: just_signals
+- **Backend**: Firebase (Auth, Firestore, Storage) via just_firebase
+- **Local Database**: just_database
+- **Secure Storage**: just_storage
+- **Dependency Injection**: just_di
 - **Functional Programming**: Dartz
 - **PDF Generation**: syncfusion_flutter_pdf
 - **Excel Generation**: syncfusion_flutter_xlsio
@@ -63,8 +64,8 @@ lib/
 ## Getting Started
 
 ### Prerequisites
-- Flutter SDK 3.10 or higher
-- Dart SDK 3.10 or higher
+- Flutter SDK 3.47.6 (`fvm install` picks it up from `.fvmrc`)
+- Dart SDK 3.13 or higher
 - Firebase project (see [FIREBASE_SETUP.md](FIREBASE_SETUP.md))
 
 ### Installation
@@ -75,15 +76,23 @@ lib/
    cd invoice_generator
    ```
 
-2. **Install dependencies**
+2. **Fetch just_firebase**
+   The app depends on a local checkout of
+   [just_firebase](https://github.com/just-unknown-dev/just-firebase) in
+   `packages/` (gitignored):
+   ```bash
+   git clone -b release/0.2.0 https://github.com/just-unknown-dev/just-firebase.git packages/just_firebase
+   ```
+
+3. **Install dependencies**
    ```bash
    flutter pub get
    ```
 
-3. **Set up Firebase**
+4. **Set up Firebase**
    Follow the instructions in [FIREBASE_SETUP.md](FIREBASE_SETUP.md)
 
-4. **Run the app**
+5. **Run the app**
    ```bash
    flutter run
    ```
@@ -95,15 +104,9 @@ lib/
 flutter test
 ```
 
-### Code Generation
-For Isar database schema generation:
-```bash
-flutter pub run build_runner build --delete-conflicting-outputs
-```
-
 ### Format Code
 ```bash
-flutter format .
+dart format .
 ```
 
 ## Project Status
@@ -118,7 +121,7 @@ This is an active development project. The following features are planned:
 - [ ] PDF invoice export
 - [ ] Excel report export
 - [ ] Cloud sync with Firestore
-- [ ] Offline mode with Isar
+- [ ] Offline mode with just_database
 - [ ] Invoice templates
 - [ ] Payment tracking
 - [ ] Analytics dashboard
