@@ -1,0 +1,563 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:just_signals/just_signals.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../../app/session_access.dart';
+import '../../../../app/widgets/common.dart';
+import '../../../../app/widgets/fields.dart';
+import '../../../../app/widgets/live_query.dart';
+import '../../../../core/gst/gst_calculator.dart';
+import '../../../../core/layout/window_size.dart';
+import '../../../business/domain/business.dart';
+import '../../../customers/data/customer_repository.dart';
+import '../../../customers/domain/customer.dart';
+import '../../../items/data/item_repository.dart';
+import '../../../items/domain/item.dart';
+import '../../../items/presentation/item_form.dart';
+import '../../data/document_repository.dart';
+import '../../domain/document.dart';
+import '../document_routes.dart';
+import '../widgets/totals_panel.dart';
+import 'customer_picker.dart';
+import 'line_editor.dart';
+
+/// Creates a document or edits a draft.
+class DocumentEditorPage extends StatefulWidget {
+  const DocumentEditorPage({
+    super.key,
+    required this.type,
+    this.id,
+    this.customerId,
+  });
+
+  final DocumentType type;
+
+  /// The draft to edit; `null` starts a new one.
+  final String? id;
+
+  /// Customer to start a new document for.
+  final String? customerId;
+
+  @override
+  State<DocumentEditorPage> createState() => _DocumentEditorPageState();
+}
+
+class _DocumentEditorPageState extends State<DocumentEditorPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _documents = sessionGet<DocumentRepository>();
+  final _customers = sessionGet<CustomerRepository>();
+  final _items = sessionGet<ItemRepository>();
+  final Business _business = currentBusiness();
+  late final _lookups = LiveQuery(
+    () async => (await _customers.list(), await _items.list()),
+    triggers: [_customers.revision, _items.revision],
+  );
+
+  Document? _draft;
+  String? _error;
+  bool _dirty = false;
+  bool _busy = false;
+
+  bool get _isNew => widget.id == null;
+  String get _base => widget.type.path;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _lookups.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final id = widget.id;
+    if (id != null) {
+      final document = await _documents.byId(id);
+      setState(() {
+        if (document == null) {
+          _error = 'This ${widget.type.label.toLowerCase()} no longer exists.';
+        } else if (!document.isDraft) {
+          _error =
+              'Issued documents cannot be edited. Duplicate it, or void '
+              'it and issue a corrected one.';
+        } else {
+          _draft = document;
+        }
+      });
+      return;
+    }
+    final customerId = widget.customerId;
+    final customer = customerId == null
+        ? null
+        : await _customers.byId(customerId);
+    final draft = _documents.newDraft(
+      widget.type,
+      _business,
+      customer: customer,
+    );
+    setState(() => _draft = draft.copyWith(lines: [_emptyLine()]));
+  }
+
+  DocumentLine _emptyLine() {
+    final previous = _draft?.lines.isNotEmpty == true
+        ? _draft!.lines.last
+        : null;
+    return DocumentLine(
+      id: const Uuid().v4(),
+      description: '',
+      gstRateBp: previous?.gstRateBp ?? 1800,
+    );
+  }
+
+  void _change(Document document) => setState(() {
+    _draft = document;
+    _dirty = true;
+  });
+
+  void _selectCustomer(Customer customer) => _change(
+    _draft!.copyWith(
+      customerId: customer.id,
+      party: DocumentRepository.partyFor(customer),
+      placeOfSupply: customer.stateCode ?? _business.stateCode,
+    ),
+  );
+
+  void _updateLine(DocumentLine line) => _change(
+    _draft!.copyWith(
+      lines: [for (final l in _draft!.lines) l.id == line.id ? line : l],
+    ),
+  );
+
+  void _removeLine(String id) => _change(
+    _draft!.copyWith(
+      lines: [
+        for (final l in _draft!.lines)
+          if (l.id != id) l,
+      ],
+    ),
+  );
+
+  Future<void> _saveLineAsItem(DocumentLine line) async {
+    final item = await showItemForm(
+      context,
+      template: Item(
+        id: _items.newId(),
+        name: line.description.trim(),
+        hsnSac: line.hsnSac?.isEmpty == true ? null : line.hsnSac,
+        unit: line.unit,
+        ratePaise: line.ratePaise,
+        gstRateBp: line.gstRateBp,
+        priceIncludesTax: _draft!.pricesIncludeTax,
+        createdAt: DateTime.now(),
+      ),
+    );
+    if (item == null || !mounted) return;
+    _updateLine(
+      DocumentLine(
+        id: line.id,
+        itemId: item.id,
+        description: line.description,
+        hsnSac: line.hsnSac,
+        quantity: line.quantity,
+        unit: line.unit,
+        ratePaise: line.ratePaise,
+        discountBp: line.discountBp,
+        gstRateBp: line.gstRateBp,
+      ),
+    );
+    showMessage(context, '${item.name} saved to items');
+  }
+
+  /// Trims text, drops untouched empty lines, stores blank codes as none.
+  Document _cleaned(Document document) => document.copyWith(
+    lines: [
+      for (final line in document.lines)
+        if (line.description.trim().isNotEmpty || line.ratePaise != 0)
+          DocumentLine(
+            id: line.id,
+            itemId: line.itemId,
+            description: line.description.trim(),
+            hsnSac: line.hsnSac?.trim().isEmpty == true
+                ? null
+                : line.hsnSac?.trim(),
+            quantity: line.quantity,
+            unit: line.unit,
+            ratePaise: line.ratePaise,
+            discountBp: line.discountBp,
+            gstRateBp: line.gstRateBp,
+          ),
+    ],
+  );
+
+  Future<void> _save({bool issue = false}) async {
+    if (_busy) return;
+    final document = _cleaned(_draft!);
+    if (issue) {
+      final problem = document.party == null
+          ? 'Choose a customer first.'
+          : document.lines.isEmpty
+          ? 'Add at least one item.'
+          : document.lines.any((l) => l.description.isEmpty)
+          ? 'Every line needs a description.'
+          : null;
+      if (problem != null) {
+        showMessage(context, problem, error: true);
+        return;
+      }
+    }
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _busy = true);
+    try {
+      final saved = issue
+          ? await _documents.issue(document, _business)
+          : await _documents.save(document, _business);
+      _dirty = false;
+      if (!mounted) return;
+      if (issue) {
+        showMessage(context, '${widget.type.label} ${saved.number} issued');
+      }
+      context.go('$_base/${saved.id}');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<bool> _confirmDiscard() async {
+    if (!_dirty) return true;
+    return confirm(
+      context,
+      title: 'Discard changes?',
+      message:
+          'Your changes to this ${widget.type.label.toLowerCase()} are not saved.',
+      action: 'Discard',
+      destructive: true,
+    );
+  }
+
+  Future<void> _close() async {
+    if (!await _confirmDiscard() || !mounted) return;
+    _dirty = false;
+    context.go(_isNew ? _base : '$_base/${widget.id}');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final draft = _draft;
+    if (_error != null || draft == null) {
+      return Scaffold(
+        appBar: AppBar(
+          leading: CloseButton(onPressed: () => context.go(_base)),
+        ),
+        body: _error == null
+            ? const Center(child: CircularProgressIndicator())
+            : EmptyState(icon: Icons.edit_off_outlined, title: _error!),
+      );
+    }
+
+    final totals = DocumentRepository.totalsFor(draft, _business);
+    final large = WindowSize.of(context) == WindowSize.large;
+    final title = _isNew
+        ? 'New ${widget.type.label.toLowerCase()}'
+        : 'Edit draft';
+
+    final form = SignalBuilder<(List<Customer>, List<Item>)?>(
+      signal: _lookups.data,
+      builder: (context, lookups, _) => _FormBody(
+        document: draft,
+        business: _business,
+        totals: totals,
+        customers: lookups?.$1 ?? const [],
+        items: lookups?.$2 ?? const [],
+        enabled: !_busy,
+        onChanged: _change,
+        onCustomer: _selectCustomer,
+        onLine: _updateLine,
+        onRemoveLine: _removeLine,
+        onAddLine: () =>
+            _change(draft.copyWith(lines: [...draft.lines, _emptyLine()])),
+        onSaveLineAsItem: _saveLineAsItem,
+        summary: large ? null : _Summary(totals: totals, document: draft),
+      ),
+    );
+
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (!didPop && await _confirmDiscard() && context.mounted) {
+          _dirty = false;
+          context.go(_isNew ? _base : '$_base/${widget.id}');
+        }
+      },
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.keyS, control: true): _save,
+          const SingleActivator(LogicalKeyboardKey.keyS, meta: true): _save,
+          const SingleActivator(LogicalKeyboardKey.enter, control: true): () =>
+              _save(issue: true),
+          const SingleActivator(LogicalKeyboardKey.enter, meta: true): () =>
+              _save(issue: true),
+          const SingleActivator(LogicalKeyboardKey.escape): _close,
+        },
+        child: Focus(
+          autofocus: true,
+          child: Scaffold(
+            appBar: AppBar(
+              leading: CloseButton(onPressed: _close),
+              title: Text(title),
+              actions: [
+                OutlinedButton(
+                  onPressed: _busy ? null : _save,
+                  child: const Text('Save draft'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: _busy ? null : () => _save(issue: true),
+                  child: const Text('Issue'),
+                ),
+                const SizedBox(width: 12),
+              ],
+            ),
+            body: Form(
+              key: _formKey,
+              child: large
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: form),
+                        const VerticalDivider(width: 1),
+                        SizedBox(
+                          width: 360,
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(16),
+                            child: _Summary(totals: totals, document: draft),
+                          ),
+                        ),
+                      ],
+                    )
+                  : form,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Summary extends StatelessWidget {
+  const _Summary({required this.totals, required this.document});
+
+  final DocumentTotals totals;
+  final Document document;
+
+  @override
+  Widget build(BuildContext context) {
+    return SectionCard(
+      title: totals.mode == TaxMode.none ? 'Bill of supply' : 'Summary',
+      children: [
+        TotalsPanel(totals: totals, placeOfSupply: document.placeOfSupply),
+        if (totals.mode == TaxMode.none) ...[
+          const SizedBox(height: 12),
+          Text(
+            'Your business is not set up to charge GST, so no tax is added.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _FormBody extends StatelessWidget {
+  const _FormBody({
+    required this.document,
+    required this.business,
+    required this.totals,
+    required this.customers,
+    required this.items,
+    required this.enabled,
+    required this.onChanged,
+    required this.onCustomer,
+    required this.onLine,
+    required this.onRemoveLine,
+    required this.onAddLine,
+    required this.onSaveLineAsItem,
+    this.summary,
+  });
+
+  final Document document;
+  final Business business;
+  final DocumentTotals totals;
+  final List<Customer> customers;
+  final List<Item> items;
+  final bool enabled;
+  final ValueChanged<Document> onChanged;
+  final ValueChanged<Customer> onCustomer;
+  final ValueChanged<DocumentLine> onLine;
+  final ValueChanged<String> onRemoveLine;
+  final VoidCallback onAddLine;
+  final ValueChanged<DocumentLine> onSaveLineAsItem;
+  final Widget? summary;
+
+  @override
+  Widget build(BuildContext context) {
+    const gap = SizedBox(height: 16);
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        SectionCard(
+          title: 'Customer',
+          children: [
+            CustomerPicker(
+              customers: customers,
+              party: document.party,
+              enabled: enabled,
+              onSelected: onCustomer,
+            ),
+          ],
+        ),
+        gap,
+        SectionCard(
+          title: 'Details',
+          children: [
+            Wrap(
+              spacing: 16,
+              runSpacing: 16,
+              children: [
+                SizedBox(
+                  width: 200,
+                  child: DateFormField(
+                    label: 'Date',
+                    date: document.issueDate,
+                    enabled: enabled,
+                    onChanged: (date) =>
+                        onChanged(document.copyWith(issueDate: date)),
+                  ),
+                ),
+                if (document.type != DocumentType.creditNote)
+                  SizedBox(
+                    width: 200,
+                    child: DateFormField(
+                      label: document.type.dueLabel,
+                      date: document.dueDate,
+                      firstDate: document.issueDate,
+                      clearable: true,
+                      enabled: enabled,
+                      onChanged: (date) => onChanged(
+                        date == null
+                            ? document.copyWith(clearDueDate: true)
+                            : document.copyWith(dueDate: date),
+                      ),
+                    ),
+                  ),
+                if (business.registration.chargesGst)
+                  SizedBox(
+                    width: 300,
+                    child: StateDropdownField(
+                      label: 'Place of supply',
+                      stateCode: document.placeOfSupply,
+                      helperText: totals.mode == TaxMode.interState
+                          ? 'Another state: IGST'
+                          : 'Your state: CGST + SGST',
+                      enabled: enabled,
+                      onChanged: (code) =>
+                          onChanged(document.copyWith(placeOfSupply: code)),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Rates include GST'),
+              value: document.pricesIncludeTax,
+              onChanged: enabled
+                  ? (value) =>
+                        onChanged(document.copyWith(pricesIncludeTax: value))
+                  : null,
+            ),
+            if (business.registration.chargesGst &&
+                document.type == DocumentType.invoice)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Tax payable on reverse charge'),
+                subtitle: const Text('The recipient pays the GST'),
+                value: document.reverseCharge,
+                onChanged: enabled
+                    ? (value) =>
+                          onChanged(document.copyWith(reverseCharge: value))
+                    : null,
+              ),
+          ],
+        ),
+        gap,
+        SectionCard(
+          title: 'Items',
+          children: [
+            for (var i = 0; i < document.lines.length; i++) ...[
+              LineEditor(
+                key: ValueKey(document.lines[i].id),
+                index: i + 1,
+                line: document.lines[i],
+                amounts: totals.lines[i],
+                items: items,
+                pricesIncludeTax: document.pricesIncludeTax,
+                onChanged: onLine,
+                onRemove: () => onRemoveLine(document.lines[i].id),
+                onSaveAsItem:
+                    document.lines[i].itemId == null &&
+                        document.lines[i].description.trim().isNotEmpty
+                    ? () => onSaveLineAsItem(document.lines[i])
+                    : null,
+              ),
+              const SizedBox(height: 12),
+            ],
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: enabled ? onAddLine : null,
+                icon: const Icon(Icons.add),
+                label: const Text('Add line'),
+              ),
+            ),
+          ],
+        ),
+        gap,
+        SectionCard(
+          title: 'Notes and terms',
+          children: [
+            TextFormField(
+              initialValue: document.notes,
+              maxLines: 3,
+              enabled: enabled,
+              decoration: const InputDecoration(
+                labelText: 'Notes for the customer',
+                alignLabelWithHint: true,
+              ),
+              onChanged: (value) => onChanged(document.copyWith(notes: value)),
+            ),
+            gap,
+            TextFormField(
+              initialValue: document.terms,
+              maxLines: 3,
+              enabled: enabled,
+              decoration: const InputDecoration(
+                labelText: 'Terms and conditions',
+                alignLabelWithHint: true,
+              ),
+              onChanged: (value) => onChanged(document.copyWith(terms: value)),
+            ),
+          ],
+        ),
+        if (summary != null) ...[gap, summary!],
+        const SizedBox(height: 32),
+      ],
+    );
+  }
+}

@@ -237,6 +237,8 @@ class Document extends Equatable {
     String? relatedId,
     String? recurringId,
     int? totalPaise,
+    bool clearDueDate = false,
+    bool clearParty = false,
   }) {
     return Document(
       id: id,
@@ -245,9 +247,9 @@ class Document extends Equatable {
       number: number ?? this.number,
       financialYear: financialYear ?? this.financialYear,
       issueDate: issueDate ?? this.issueDate,
-      dueDate: dueDate ?? this.dueDate,
-      customerId: customerId ?? this.customerId,
-      party: party ?? this.party,
+      dueDate: clearDueDate ? null : dueDate ?? this.dueDate,
+      customerId: clearParty ? null : customerId ?? this.customerId,
+      party: clearParty ? null : party ?? this.party,
       placeOfSupply: placeOfSupply ?? this.placeOfSupply,
       reverseCharge: reverseCharge ?? this.reverseCharge,
       pricesIncludeTax: pricesIncludeTax ?? this.pricesIncludeTax,

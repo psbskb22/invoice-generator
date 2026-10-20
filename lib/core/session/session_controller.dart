@@ -8,6 +8,9 @@ import '../../features/auth/domain/entities/user_entity.dart';
 import '../../features/auth/presentation/controller/auth_controller.dart';
 import '../../features/auth/presentation/controller/auth_state.dart';
 import '../../features/business/domain/business.dart';
+import '../../features/customers/data/customer_repository.dart';
+import '../../features/documents/data/document_repository.dart';
+import '../../features/items/data/item_repository.dart';
 import '../data/stores.dart';
 import '../database/app_database.dart';
 import '../database/sql.dart';
@@ -92,8 +95,8 @@ class SessionController {
   Timer? _periodicSync;
   Future<void>? _opening;
 
-  /// Session services: [Stores], [AppDatabase], [SyncEngine]. Only while
-  /// [state] is [SessionReady].
+  /// Session services: [Stores], [AppDatabase], [SyncEngine] and the
+  /// repositories. Only while [state] is [SessionReady].
   T get<T extends Object>() {
     final scope = _scope;
     if (scope == null) throw StateError('No open session.');
@@ -145,6 +148,10 @@ class SessionController {
     await _stores!.businesses.save(business);
     _start(business);
   }
+
+  /// Saves changes to the business profile; [state] follows.
+  Future<void> updateBusiness(Business business) =>
+      _stores!.businesses.save(business);
 
   Future<void> syncNow() async => _sync?.syncNow();
 
@@ -203,7 +210,10 @@ class SessionController {
     _scope = JustDi.createScope(debugLabel: 'session ${user.id}')
       ..registerSingleton<AppDatabase>(db)
       ..registerSingleton<Stores>(stores)
-      ..registerSingleton<SyncEngine>(sync);
+      ..registerSingleton<SyncEngine>(sync)
+      ..registerSingleton(CustomerRepository(stores.customers))
+      ..registerSingleton(ItemRepository(stores.items))
+      ..registerSingleton(DocumentRepository(stores.documents));
     state.value = SessionReady(user, business);
 
     unawaited(sync.syncNow().then((_) => sync.startLive()));

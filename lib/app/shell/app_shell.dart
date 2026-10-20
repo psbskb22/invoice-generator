@@ -66,10 +66,7 @@ class _CompactShell extends StatelessWidget {
               selectedIcon: Icon(destination.selectedIcon),
               label: destination.label,
             ),
-          const NavigationDestination(
-            icon: Icon(Icons.menu),
-            label: 'More',
-          ),
+          const NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
         ],
       ),
     );
@@ -218,6 +215,9 @@ class _SidebarShell extends StatelessWidget {
                 children: [
                   Expanded(
                     child: NavigationDrawer(
+                      // Rebuilt per section: the drawer's indicator could
+                      // otherwise stay on the previous destination.
+                      key: ValueKey(current),
                       selectedIndex: current == null
                           ? null
                           : destinations.indexOf(current!),

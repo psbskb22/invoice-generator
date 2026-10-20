@@ -9,9 +9,17 @@ import '../features/auth/presentation/pages/reset_password_page.dart';
 import '../features/auth/presentation/pages/sign_up_page.dart';
 import '../features/business/presentation/pages/business_setup_page.dart';
 import '../features/business/presentation/pages/session_offline_page.dart';
+import '../features/business/presentation/pages/settings_page.dart';
+import '../features/customers/presentation/customers_page.dart';
+import '../features/documents/domain/document.dart';
+import '../features/documents/presentation/document_routes.dart';
+import '../features/documents/presentation/documents_page.dart';
+import '../features/documents/presentation/editor/document_editor_page.dart';
+import '../features/items/presentation/items_page.dart';
 import 'shell/app_destination.dart';
 import 'shell/app_shell.dart';
 import 'shell/section_placeholder.dart';
+import 'widgets/list_detail_layout.dart';
 
 abstract final class AppRoutes {
   static const splash = '/splash';
@@ -118,9 +126,8 @@ GoRouter createRouter(AuthController auth, SessionController session) {
       GoRoute(path: '/', redirect: (_, _) => AppRoutes.home),
       GoRoute(
         path: AppRoutes.splash,
-        builder: (_, _) => const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
-        ),
+        builder: (_, _) =>
+            const Scaffold(body: Center(child: CircularProgressIndicator())),
       ),
       GoRoute(path: AppRoutes.signIn, builder: (_, _) => const LoginPage()),
       GoRoute(path: AppRoutes.signUp, builder: (_, _) => const SignUpPage()),
@@ -141,27 +148,97 @@ GoRouter createRouter(AuthController auth, SessionController session) {
             AppShell(location: state.uri.path, child: child),
         routes: [
           for (final destination in AppDestination.values)
-            GoRoute(
-              path: destination.path,
-              pageBuilder: (_, _) => NoTransitionPage(
-                child: SectionPlaceholder(destination: destination),
-              ),
-              routes: [
-                GoRoute(
-                  path: ':id',
-                  pageBuilder: (_, state) => NoTransitionPage(
-                    child: SectionPlaceholder(
-                      destination: destination,
-                      detail: state.pathParameters['id'] == 'new'
-                          ? 'New ${destination.label.toLowerCase()}'
-                          : 'Record ${state.pathParameters['id']}',
-                    ),
-                  ),
+            if (!_built.contains(destination)) _placeholderRoute(destination),
+          _documentRoutes(DocumentType.invoice),
+          GoRoute(
+            path: AppDestination.customers.path,
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: CustomersPage()),
+            routes: [
+              GoRoute(
+                path: ':id',
+                pageBuilder: (context, state) => _detailPage(
+                  context,
+                  state,
+                  CustomersPage(selectedId: state.pathParameters['id']),
                 ),
-              ],
-            ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: AppDestination.items.path,
+            pageBuilder: (_, _) => const NoTransitionPage(child: ItemsPage()),
+          ),
+          GoRoute(
+            path: AppDestination.settings.path,
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: SettingsPage()),
+          ),
         ],
       ),
     ],
   );
 }
+
+/// Sections with real screens; the rest show a placeholder until built.
+const _built = {
+  AppDestination.invoices,
+  AppDestination.customers,
+  AppDestination.items,
+  AppDestination.settings,
+};
+
+GoRoute _placeholderRoute(AppDestination destination) => GoRoute(
+  path: destination.path,
+  pageBuilder: (_, _) =>
+      NoTransitionPage(child: SectionPlaceholder(destination: destination)),
+);
+
+/// List, detail, new and edit routes for one document type. Children stack
+/// on their parents, so the system back button returns to the list.
+GoRoute _documentRoutes(DocumentType type) => GoRoute(
+  path: type.path,
+  pageBuilder: (_, _) => NoTransitionPage(child: DocumentsPage(type: type)),
+  routes: [
+    GoRoute(
+      path: 'new',
+      pageBuilder: (context, state) => MaterialPage(
+        key: state.pageKey,
+        child: DocumentEditorPage(
+          type: type,
+          customerId: state.uri.queryParameters['customer'],
+        ),
+      ),
+    ),
+    GoRoute(
+      path: ':id',
+      pageBuilder: (context, state) => _detailPage(
+        context,
+        state,
+        DocumentsPage(type: type, selectedId: state.pathParameters['id']),
+      ),
+      routes: [
+        GoRoute(
+          path: 'edit',
+          pageBuilder: (context, state) => MaterialPage(
+            key: state.pageKey,
+            child: DocumentEditorPage(
+              type: type,
+              id: state.pathParameters['id'],
+            ),
+          ),
+        ),
+      ],
+    ),
+  ],
+);
+
+/// Slides in on phones; appears in place where list and detail share the
+/// screen, so the list does not move.
+Page<void> _detailPage(
+  BuildContext context,
+  GoRouterState state,
+  Widget child,
+) => ListDetailLayout.isSplit(context)
+    ? NoTransitionPage(key: state.pageKey, child: child)
+    : MaterialPage(key: state.pageKey, child: child);
