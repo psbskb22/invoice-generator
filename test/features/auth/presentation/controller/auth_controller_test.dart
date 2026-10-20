@@ -57,7 +57,8 @@ void main() {
 
   group('checkAuthStatus', () {
     test('is Authenticated when a user is signed in', () async {
-      when(() => repository.getCurrentUser()).thenAnswer((_) async => Right(testUser));
+      when(() => repository.getCurrentUser())
+          .thenAnswer((_) async => Right(testUser));
 
       await controller.checkAuthStatus();
 
@@ -65,7 +66,8 @@ void main() {
     });
 
     test('is Unauthenticated when nobody is signed in', () async {
-      when(() => repository.getCurrentUser()).thenAnswer((_) async => const Right(null));
+      when(() => repository.getCurrentUser())
+          .thenAnswer((_) async => const Right(null));
 
       await controller.checkAuthStatus();
 
@@ -91,7 +93,10 @@ void main() {
         ),
       ).thenAnswer((_) async => Right(testUser));
 
-      await controller.signInWithEmail(email: 'test@example.com', password: 'secret');
+      await controller.signInWithEmail(
+        email: 'test@example.com',
+        password: 'secret',
+      );
 
       expect(states, [const AuthLoading(), Authenticated(testUser)]);
     });
@@ -102,11 +107,16 @@ void main() {
           email: any(named: 'email'),
           password: any(named: 'password'),
         ),
-      ).thenAnswer((_) async => const Left(AuthFailure('Incorrect email or password.')));
+      ).thenAnswer(
+        (_) async => const Left(AuthFailure('Incorrect email or password.')),
+      );
 
       await controller.signInWithEmail(email: 'a@b.c', password: 'x');
 
-      expect(controller.state.value, const AuthError('Incorrect email or password.'));
+      expect(
+        controller.state.value,
+        const AuthError('Incorrect email or password.'),
+      );
     });
   });
 
@@ -129,7 +139,8 @@ void main() {
   });
 
   test('signInWithGoogle ends Authenticated', () async {
-    when(() => repository.signInWithGoogle()).thenAnswer((_) async => Right(testUser));
+    when(() => repository.signInWithGoogle())
+        .thenAnswer((_) async => Right(testUser));
 
     await controller.signInWithGoogle();
 
@@ -138,7 +149,8 @@ void main() {
 
   group('signOut', () {
     test('ends Unauthenticated', () async {
-      when(() => repository.signOut()).thenAnswer((_) async => const Right(null));
+      when(() => repository.signOut())
+          .thenAnswer((_) async => const Right(null));
 
       await controller.signOut();
 

@@ -68,11 +68,8 @@ class _MyAppState extends State<MyApp> {
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,
       routerConfig: _router,
-      builder: (context, child) => SyncTriggers(
-        session: _session,
-        network: JustDi.get(),
-        child: child!,
-      ),
+      builder: (context, child) =>
+          SyncTriggers(session: _session, network: JustDi.get(), child: child!),
     );
   }
 }

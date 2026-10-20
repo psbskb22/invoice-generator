@@ -67,9 +67,11 @@ class AppDatabase {
   Future<void> _migrate() async {
     // app_meta must exist before the version can be read.
     await execute(Schema.migrations[1]!.first);
-    for (var version = await schemaVersion() + 1;
-        version <= Schema.latest;
-        version++) {
+    for (
+      var version = await schemaVersion() + 1;
+      version <= Schema.latest;
+      version++
+    ) {
       for (final statement in Schema.migrations[version]!) {
         await execute(statement);
       }

@@ -124,7 +124,11 @@ void main() {
   });
 
   test('pulls page by page and only fetches what is new', () async {
-    final small = await Device.open(remote, clock: () => laptopTime, pageSize: 2);
+    final small = await Device.open(
+      remote,
+      clock: () => laptopTime,
+      pageSize: 2,
+    );
     addTearDown(small.close);
     for (var i = 0; i < 5; i++) {
       await phone.stores.customers.save(customer('c$i', 'Customer $i'));
@@ -154,7 +158,10 @@ void main() {
     await laptop.engine.syncNow();
 
     expect(remote.collections['businesses']!.keys, ['b1']);
-    expect((await laptop.stores.businesses.byId('b1'))!.legalName, 'Acme Traders');
+    expect(
+      (await laptop.stores.businesses.byId('b1'))!.legalName,
+      'Acme Traders',
+    );
   });
 
   test('live updates arrive without another sync', () async {

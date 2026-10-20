@@ -33,9 +33,8 @@ class Customer extends Equatable {
   bool get isRegistered => gstin?.isNotEmpty == true;
 
   /// GST state of the customer, from the GSTIN or else the billing address.
-  String? get stateCode => isRegistered
-      ? gstin!.substring(0, 2)
-      : billingAddress.stateCode;
+  String? get stateCode =>
+      isRegistered ? gstin!.substring(0, 2) : billingAddress.stateCode;
 
   factory Customer.fromJson(Map<String, dynamic> json) => Customer(
     id: json['id'] as String,

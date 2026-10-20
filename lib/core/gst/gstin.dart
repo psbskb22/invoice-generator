@@ -5,7 +5,9 @@ import 'indian_state.dart';
 /// A GSTIN is 15 characters: state code (2 digits), PAN (10), entity number
 /// (1), the letter `Z`, and a check character.
 abstract final class Gstin {
-  static final _pattern = RegExp(r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$');
+  static final _pattern = RegExp(
+    r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$',
+  );
   static const _alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
   /// Upper-cases and strips spaces, as people often type them.

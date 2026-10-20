@@ -31,10 +31,15 @@ void main() {
   });
 
   test('saves, reads back and finds by column', () async {
-    await customers.save(customer('c1', "O'Brien Traders", gstin: '29ABCDE1234F1Z5'));
+    await customers.save(
+      customer('c1', "O'Brien Traders", gstin: '29ABCDE1234F1Z5'),
+    );
     await customers.save(customer('c2', 'Acme'));
 
-    expect(await customers.byId('c1'), customer('c1', "O'Brien Traders", gstin: '29ABCDE1234F1Z5'));
+    expect(
+      await customers.byId('c1'),
+      customer('c1', "O'Brien Traders", gstin: '29ABCDE1234F1Z5'),
+    );
     expect(await customers.count(), 2);
     final registered = await customers.find(where: 'gstin IS NOT NULL');
     expect(registered.map((c) => c.name), ["O'Brien Traders"]);
@@ -123,19 +128,22 @@ void main() {
     });
   });
 
-  test('revision bumps on every change; localEdits only on local ones', () async {
-    final before = (customers.revision.value, customers.localEdits.value);
-    await customers.save(customer('c1', 'Acme'));
-    await customers.applyRemote(
-      SyncRecord(
-        id: 'c2',
-        json: customer('c2', 'Remote').toJson(),
-        updatedAt: now.millisecondsSinceEpoch,
-      ),
-    );
-    customers.notifyChanged();
+  test(
+    'revision bumps on every change; localEdits only on local ones',
+    () async {
+      final before = (customers.revision.value, customers.localEdits.value);
+      await customers.save(customer('c1', 'Acme'));
+      await customers.applyRemote(
+        SyncRecord(
+          id: 'c2',
+          json: customer('c2', 'Remote').toJson(),
+          updatedAt: now.millisecondsSinceEpoch,
+        ),
+      );
+      customers.notifyChanged();
 
-    expect(customers.revision.value, before.$1 + 2);
-    expect(customers.localEdits.value, before.$2 + 1);
-  });
+      expect(customers.revision.value, before.$1 + 2);
+      expect(customers.localEdits.value, before.$2 + 1);
+    },
+  );
 }

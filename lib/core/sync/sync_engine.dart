@@ -14,7 +14,12 @@ enum SyncPhase { idle, syncing, synced, offline, failed }
 
 @immutable
 class SyncStatus {
-  const SyncStatus(this.phase, {this.lastSyncedAt, this.pending = 0, this.message});
+  const SyncStatus(
+    this.phase, {
+    this.lastSyncedAt,
+    this.pending = 0,
+    this.message,
+  });
 
   static const idle = SyncStatus(SyncPhase.idle);
 
@@ -195,7 +200,8 @@ class SyncEngine {
 
   Future<void> _pullAll() async {
     final business = await _remote.get(businessCollection, businessId);
-    if (business != null && await _stores.businesses.applyRemote(business.record)) {
+    if (business != null &&
+        await _stores.businesses.applyRemote(business.record)) {
       _stores.businesses.notifyChanged();
     }
     for (final store in _stores.businessScoped) {

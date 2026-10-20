@@ -51,7 +51,13 @@ class BankDetails extends Equatable {
   });
 
   @override
-  List<Object?> get props => [accountName, accountNumber, ifsc, bankName, branch];
+  List<Object?> get props => [
+    accountName,
+    accountNumber,
+    ifsc,
+    bankName,
+    branch,
+  ];
 }
 
 /// Prefixes for each document series, e.g. `INV/2026-27/0001`.
@@ -181,7 +187,9 @@ class Business extends Equatable {
     website: json['website'] as String?,
     logoPath: json['logoPath'] as String?,
     signaturePath: json['signaturePath'] as String?,
-    bank: BankDetails.fromJson(json['bank'] as Map<String, dynamic>? ?? const {}),
+    bank: BankDetails.fromJson(
+      json['bank'] as Map<String, dynamic>? ?? const {},
+    ),
     upiId: json['upiId'] as String?,
     defaultDueDays: json['defaultDueDays'] as int? ?? 15,
     defaultNotes: json['defaultNotes'] as String?,

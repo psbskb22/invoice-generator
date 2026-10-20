@@ -69,7 +69,9 @@ class FirestoreRemoteStore implements RemoteStore {
       _firestore.getCollection(
         collection,
         query: JustFirestoreQuery(
-          filters: [JustFirestoreFilter(field, FilterOperator.isEqualTo, value)],
+          filters: [
+            JustFirestoreFilter(field, FilterOperator.isEqualTo, value),
+          ],
           limit: limit,
         ),
       ),
@@ -110,7 +112,8 @@ class FirestoreRemoteStore implements RemoteStore {
 
   Future<T> _guard<T>(Future<T> request) => request.timeout(
     timeout,
-    onTimeout: () => throw const RemoteUnavailable('The server did not respond.'),
+    onTimeout: () =>
+        throw const RemoteUnavailable('The server did not respond.'),
   );
 
   static RemoteRecord _toRecord(JustDocument doc) {

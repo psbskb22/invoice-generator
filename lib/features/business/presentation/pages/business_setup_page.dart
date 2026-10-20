@@ -37,7 +37,8 @@ class _BusinessSetupPageState extends State<BusinessSetupPage> {
 
   void _onGstinChanged(String value) {
     final gstin = Gstin.normalize(value);
-    if (gstin.length >= 2 && IndianState.byCode(gstin.substring(0, 2)) != null) {
+    if (gstin.length >= 2 &&
+        IndianState.byCode(gstin.substring(0, 2)) != null) {
       setState(() => _stateCode = gstin.substring(0, 2));
     }
   }
@@ -73,7 +74,8 @@ class _BusinessSetupPageState extends State<BusinessSetupPage> {
     final needsGstin = _registration != GstRegistration.unregistered;
     return AuthLayout(
       title: 'Set up your business',
-      subtitle: 'These details appear on your invoices. '
+      subtitle:
+          'These details appear on your invoices. '
           'You can add your address, logo and bank details later in Settings.',
       child: Form(
         key: _formKey,
@@ -132,9 +134,8 @@ class _BusinessSetupPageState extends State<BusinessSetupPage> {
                 textCapitalization: TextCapitalization.characters,
                 decoration: const InputDecoration(labelText: 'GSTIN'),
                 onChanged: _onGstinChanged,
-                validator: (value) => needsGstin
-                    ? Gstin.validate(value ?? '')
-                    : null,
+                validator: (value) =>
+                    needsGstin ? Gstin.validate(value ?? '') : null,
               ),
             ],
             const SizedBox(height: 16),
@@ -156,7 +157,9 @@ class _BusinessSetupPageState extends State<BusinessSetupPage> {
               validator: (value) {
                 if (value == null) return 'Please choose your state';
                 final gstin = Gstin.normalize(_gstin.text);
-                if (needsGstin && gstin.length >= 2 && gstin.substring(0, 2) != value) {
+                if (needsGstin &&
+                    gstin.length >= 2 &&
+                    gstin.substring(0, 2) != value) {
                   return 'Does not match the state in your GSTIN';
                 }
                 return null;

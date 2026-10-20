@@ -61,12 +61,15 @@ void main() {
       );
     });
 
-    test('leaves the sign-in form alone while signing in or after an error', () {
-      expect(redirect('/sign-in', const AuthLoading()), isNull);
-      expect(redirect('/sign-in', const AuthError('nope')), isNull);
-      expect(redirect('/sign-up', const Unauthenticated()), isNull);
-      expect(redirect('/reset-password', const Unauthenticated()), isNull);
-    });
+    test(
+      'leaves the sign-in form alone while signing in or after an error',
+      () {
+        expect(redirect('/sign-in', const AuthLoading()), isNull);
+        expect(redirect('/sign-in', const AuthError('nope')), isNull);
+        expect(redirect('/sign-up', const Unauthenticated()), isNull);
+        expect(redirect('/reset-password', const Unauthenticated()), isNull);
+      },
+    );
   });
 
   group('signed in, session not ready', () {

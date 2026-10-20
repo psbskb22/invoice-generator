@@ -65,7 +65,9 @@ class FakeRemoteStore implements RemoteStore {
   }) async {
     _check();
     return [
-      for (final entry in collections[collection]?.values ?? const <({SyncRecord record, DateTime syncedAt})>[])
+      for (final entry
+          in collections[collection]?.values ??
+              const <({SyncRecord record, DateTime syncedAt})>[])
         if (entry.record.json[field] == value)
           RemoteRecord(entry.record, syncedAt: entry.syncedAt),
     ].take(limit).toList();

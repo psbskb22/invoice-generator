@@ -95,7 +95,10 @@ void main() {
 
   test('every location maps to its section', () {
     expect(AppDestination.forLocation('/invoices/42'), AppDestination.invoices);
-    expect(AppDestination.forLocation('/credit-notes'), AppDestination.creditNotes);
+    expect(
+      AppDestination.forLocation('/credit-notes'),
+      AppDestination.creditNotes,
+    );
     expect(AppDestination.forLocation('/invoicesx'), isNull);
   });
 }

@@ -45,10 +45,7 @@ Future<void> init({required JustSecureStorage secureStorage}) async {
 
   // Auth
   JustDi.registerLazySingleton<AuthRemoteDataSource>(
-    () => AuthRemoteDataSourceImpl(
-      auth: JustDi.get(),
-      firestore: JustDi.get(),
-    ),
+    () => AuthRemoteDataSourceImpl(auth: JustDi.get(), firestore: JustDi.get()),
   );
   JustDi.registerLazySingleton<AuthLocalDataSource>(
     () => AuthLocalDataSourceImpl(storage: JustDi.get()),

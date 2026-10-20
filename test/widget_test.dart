@@ -27,7 +27,10 @@ void main() {
   }
 
   Future<void> signIn(WidgetTester tester) async {
-    await tester.enterText(find.byType(TextFormField).at(0), 'test@example.com');
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'test@example.com',
+    );
     await tester.enterText(find.byType(TextFormField).at(1), 'secret123');
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
   }
@@ -72,7 +75,9 @@ void main() {
         email: any(named: 'email'),
         password: any(named: 'password'),
       ),
-    ).thenAnswer((_) async => const Left(AuthFailure('Incorrect email or password.')));
+    ).thenAnswer(
+      (_) async => const Left(AuthFailure('Incorrect email or password.')),
+    );
 
     await pumpLoginPage(tester);
     await signIn(tester);

@@ -1,4 +1,5 @@
 import 'package:just_firebase/just_firebase.dart';
+
 import '../../../../core/error/exceptions.dart';
 import '../models/user_model.dart';
 

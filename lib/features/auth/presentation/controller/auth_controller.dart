@@ -1,5 +1,6 @@
 import 'package:dartz/dartz.dart';
 import 'package:just_signals/just_signals.dart';
+
 import '../../../../core/error/failures.dart';
 import '../../../../core/usecases/usecase.dart';
 import '../../domain/entities/user_entity.dart';

@@ -26,7 +26,11 @@ class FakeNetwork implements NetworkInfo {
 }
 
 void main() {
-  final user = UserEntity(id: 'u1', email: 'priya@acme.in', createdAt: DateTime(2026));
+  final user = UserEntity(
+    id: 'u1',
+    email: 'priya@acme.in',
+    createdAt: DateTime(2026),
+  );
   final business = Business(
     id: 'b1',
     ownerUid: 'u1',
@@ -65,7 +69,9 @@ void main() {
     final settled = Completer<SessionState>();
     void listener() {
       final state = session.state.value;
-      if (state is! SessionOpening && state is! SessionClosed && !settled.isCompleted) {
+      if (state is! SessionOpening &&
+          state is! SessionClosed &&
+          !settled.isCompleted) {
         settled.complete(state);
       }
     }
