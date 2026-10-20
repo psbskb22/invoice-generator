@@ -2,7 +2,6 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../../../core/gst/gst_calculator.dart';
-import '../../domain/document.dart';
 import '../pdf_fonts.dart';
 import '../printable_document.dart';
 
@@ -42,14 +41,14 @@ class PdfKit {
     letterSpacing: 0.6,
   );
 
-  /// A4 with the fonts, the DRAFT/VOID watermark and any [decoration]
-  /// drawn edge to edge behind the content.
-  pw.PageTheme pageTheme(
-    PrintableDocument p, {
+  /// A4 with the fonts, a diagonal [watermark] and any [decoration] drawn
+  /// edge to edge behind the content.
+  pw.PageTheme pageTheme({
+    String? watermark,
+    int watermarkColor = 0xFFEDEEF1,
     pw.EdgeInsets margin = const pw.EdgeInsets.all(32),
     pw.Widget? decoration,
   }) {
-    final watermark = p.watermark;
     return pw.PageTheme(
       pageFormat: PdfPageFormat.a4,
       margin: margin,
@@ -66,11 +65,7 @@ class PdfKit {
                 child: pw.Watermark.text(
                   watermark,
                   style: pw.TextStyle(
-                    color: PdfColor.fromInt(
-                      p.document.status == DocumentStatus.voided
-                          ? 0xFFFDE2E2
-                          : 0xFFEDEEF1,
-                    ),
+                    color: PdfColor.fromInt(watermarkColor),
                     fontWeight: pw.FontWeight.bold,
                   ),
                 ),
@@ -355,19 +350,26 @@ class PdfKit {
           )
         else
           pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(
+            padding: pw.EdgeInsets.symmetric(
               horizontal: 6,
-              vertical: 1.5,
+              vertical: row.bold ? 3 : 1.5,
             ),
             child: pw.Row(
               children: [
                 pw.Expanded(
                   child: pw.Text(
                     row.label,
-                    style: small.copyWith(fontSize: fontSize),
+                    style: row.bold
+                        ? bold.copyWith(fontSize: fontSize + 1)
+                        : small.copyWith(fontSize: fontSize),
                   ),
                 ),
-                pw.Text(row.amount, style: body),
+                pw.Text(
+                  row.amount,
+                  style: row.bold
+                      ? bold.copyWith(fontSize: fontSize + 1)
+                      : body,
+                ),
               ],
             ),
           ),

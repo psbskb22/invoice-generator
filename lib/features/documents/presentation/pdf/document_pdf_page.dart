@@ -7,6 +7,7 @@ import '../../../../app/session_access.dart';
 import '../../../../app/widgets/common.dart';
 import '../../../../app/widgets/live_query.dart';
 import '../../../../core/layout/window_size.dart';
+import '../../../payments/data/payment_repository.dart';
 import '../../data/document_repository.dart';
 import '../../domain/document.dart';
 import '../../pdf/pdf_template.dart';
@@ -29,9 +30,11 @@ class DocumentPdfPage extends StatefulWidget {
 
 class _DocumentPdfPageState extends State<DocumentPdfPage> {
   final _repository = sessionGet<DocumentRepository>();
+  final _payments = sessionGet<PaymentRepository>();
   late final _query = LiveQuery(
-    () async => (await _repository.byId(widget.id),),
-    triggers: [_repository.revision],
+    () async =>
+        (await _repository.byId(widget.id), await _payments.paidFor(widget.id)),
+    triggers: [_repository.revision, _payments.revision],
   );
 
   @override
@@ -50,7 +53,7 @@ class _DocumentPdfPageState extends State<DocumentPdfPage> {
 
   @override
   Widget build(BuildContext context) {
-    return SignalBuilder<(Document?,)?>(
+    return SignalBuilder<(Document?, int)?>(
       signal: _query.data,
       builder: (context, loaded, _) {
         final document = loaded?.$1;
@@ -67,7 +70,11 @@ class _DocumentPdfPageState extends State<DocumentPdfPage> {
           );
         }
 
-        final printable = PrintableDocument.of(document, currentBusiness());
+        final printable = PrintableDocument.of(
+          document,
+          currentBusiness(),
+          paidPaise: loaded!.$2,
+        );
         final compact = WindowSize.of(context).isCompact;
         void print() => PdfActions.print(context, printable);
         void export() => PdfActions.export(context, printable);

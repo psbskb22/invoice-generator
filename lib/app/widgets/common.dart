@@ -123,10 +123,12 @@ class SearchField extends StatelessWidget {
   }
 }
 
-/// Shows [builder] as a dialog on wide screens and full screen on phones.
+/// Shows [builder] as a dialog on wide screens, at most [maxHeight] tall,
+/// and full screen on phones.
 Future<T?> showResponsiveDialog<T>(
   BuildContext context, {
   required WidgetBuilder builder,
+  double maxHeight = 820,
 }) {
   if (WindowSize.of(context).isCompact) {
     return Navigator.of(context)
@@ -137,7 +139,7 @@ Future<T?> showResponsiveDialog<T>(
     builder: (context) => Dialog(
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640, maxHeight: 820),
+        constraints: BoxConstraints(maxWidth: 640, maxHeight: maxHeight),
         child: builder(context),
       ),
     ),

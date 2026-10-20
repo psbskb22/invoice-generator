@@ -15,7 +15,8 @@ pw.MultiPage modernTemplate(PrintableDocument p, PdfKit k) {
 
   return pw.MultiPage(
     pageTheme: k.pageTheme(
-      p,
+      watermark: p.watermark,
+      watermarkColor: p.watermarkColor,
       margin: const pw.EdgeInsets.fromLTRB(36, 40, 36, 30),
       decoration: pw.Column(
         children: [pw.Container(height: 8, color: k.accent)],

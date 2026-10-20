@@ -17,6 +17,7 @@ import '../features/documents/presentation/documents_page.dart';
 import '../features/documents/presentation/editor/document_editor_page.dart';
 import '../features/documents/presentation/pdf/document_pdf_page.dart';
 import '../features/items/presentation/items_page.dart';
+import '../features/payments/presentation/payments_page.dart';
 import 'shell/app_destination.dart';
 import 'shell/app_shell.dart';
 import 'shell/section_placeholder.dart';
@@ -167,6 +168,21 @@ GoRouter createRouter(AuthController auth, SessionController session) {
             ],
           ),
           GoRoute(
+            path: AppDestination.payments.path,
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: PaymentsPage()),
+            routes: [
+              GoRoute(
+                path: ':id',
+                pageBuilder: (context, state) => _detailPage(
+                  context,
+                  state,
+                  PaymentsPage(selectedId: state.pathParameters['id']),
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
             path: AppDestination.items.path,
             pageBuilder: (_, _) => const NoTransitionPage(child: ItemsPage()),
           ),
@@ -184,6 +200,7 @@ GoRouter createRouter(AuthController auth, SessionController session) {
 /// Sections with real screens; the rest show a placeholder until built.
 const _built = {
   AppDestination.invoices,
+  AppDestination.payments,
   AppDestination.customers,
   AppDestination.items,
   AppDestination.settings,

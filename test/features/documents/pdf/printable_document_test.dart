@@ -255,18 +255,29 @@ void main() {
   });
 
   group('payment', () {
-    test('invoices carry a UPI link for the amount due', () {
-      final p = PrintableDocument.of(
-        document(),
-        business,
-        amountDuePaise: 50000,
-      );
+    test('invoices carry a UPI link for the balance due', () {
+      // ₹1,062 total, ₹562 already paid.
+      final p = PrintableDocument.of(document(), business, paidPaise: 56200);
       expect(
         p.upiLink,
         'upi://pay?pa=acme@okicici&pn=Acme&am=500.00&cu=INR'
         '&tn=INV%2F2026-27%2F0001',
       );
       expect(p.amountDue, '₹500.00');
+      expect(p.totalRows.skip(5).map((r) => (r.label, r.paise, r.bold)), [
+        ('Total', 106200, false),
+        ('Paid', -56200, false),
+        ('Balance due', 50000, true),
+      ]);
+      expect(p.watermark, isNull);
+    });
+
+    test('settled invoices print PAID and no QR code', () {
+      final p = PrintableDocument.of(document(), business, paidPaise: 106200);
+      expect(p.watermark, 'PAID');
+      expect(p.upiLink, isNull);
+      expect(p.totalRows.last.label, 'Balance due');
+      expect(p.totalRows.last.paise, 0);
     });
 
     test('nothing to pay on quotes, voided or settled invoices', () {
@@ -276,7 +287,7 @@ void main() {
         isNull,
       );
       expect(
-        PrintableDocument.of(document(), business, amountDuePaise: 0).upiLink,
+        PrintableDocument.of(document(), business, paidPaise: 106200).upiLink,
         isNull,
       );
     });

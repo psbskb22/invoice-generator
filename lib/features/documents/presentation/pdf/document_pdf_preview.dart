@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -8,30 +9,55 @@ import 'package:printing/printing.dart';
 import '../../pdf/document_pdf.dart';
 import '../../pdf/printable_document.dart';
 
-/// The document's PDF, drawn page by page to fit the width.
-///
-/// It redraws a moment after the document changes, so typing in the editor
-/// stays smooth, and keeps showing the previous pages until the new ones
-/// are ready.
-class DocumentPdfPreview extends StatefulWidget {
-  const DocumentPdfPreview({
-    super.key,
-    required this.printable,
-    this.accent,
-    this.delay = const Duration(milliseconds: 400),
-  });
+/// A document's PDF in its template, as the customer will see it.
+class DocumentPdfPreview extends StatelessWidget {
+  const DocumentPdfPreview({super.key, required this.printable, this.accent});
 
   final PrintableDocument printable;
 
   /// ARGB colour to preview instead of the business colour.
   final int? accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = printable;
+    return PdfPagesPreview(
+      content: (p.document, p.business, p.template, p.paidPaise, accent),
+      build: () => DocumentPdf.build(p, accent: accent),
+      label: p.jobName,
+    );
+  }
+}
+
+/// A PDF drawn page by page to fit the width.
+///
+/// It redraws a moment after [content] changes, so typing in the editor
+/// stays smooth, and keeps showing the previous pages until the new ones
+/// are ready.
+class PdfPagesPreview extends StatefulWidget {
+  const PdfPagesPreview({
+    super.key,
+    required this.content,
+    required this.build,
+    required this.label,
+    this.delay = const Duration(milliseconds: 400),
+  });
+
+  /// What the PDF shows; a change (by `==`) redraws it.
+  final Object content;
+
+  /// Makes the PDF for the current [content].
+  final Future<Uint8List> Function() build;
+
+  /// Names the pages for screen readers.
+  final String label;
   final Duration delay;
 
   @override
-  State<DocumentPdfPreview> createState() => _DocumentPdfPreviewState();
+  State<PdfPagesPreview> createState() => _PdfPagesPreviewState();
 }
 
-class _DocumentPdfPreviewState extends State<DocumentPdfPreview> {
+class _PdfPagesPreviewState extends State<PdfPagesPreview> {
   /// Whether this platform can draw PDF pages (not in widget tests). The
   /// answer is kept, not the future, which belongs to the zone it ran in.
   static bool? _canRaster;
@@ -48,16 +74,9 @@ class _DocumentPdfPreviewState extends State<DocumentPdfPreview> {
   double _drawnDpi = 0;
 
   @override
-  void didUpdateWidget(DocumentPdfPreview old) {
+  void didUpdateWidget(PdfPagesPreview old) {
     super.didUpdateWidget(old);
-    final before = old.printable, now = widget.printable;
-    if (before.document != now.document ||
-        before.business != now.business ||
-        before.template != now.template ||
-        before.amountDuePaise != now.amountDuePaise ||
-        old.accent != widget.accent) {
-      _schedule(widget.delay);
-    }
+    if (old.content != widget.content) _schedule(widget.delay);
   }
 
   @override
@@ -90,10 +109,7 @@ class _DocumentPdfPreviewState extends State<DocumentPdfPreview> {
         }
         return;
       }
-      final bytes = await DocumentPdf.build(
-        widget.printable,
-        accent: widget.accent,
-      );
+      final bytes = await widget.build();
       final pages = <ui.Image>[];
       await for (final page in Printing.raster(bytes, dpi: dpi)) {
         pages.add(await page.toImage());
@@ -202,7 +218,7 @@ class _DocumentPdfPreviewState extends State<DocumentPdfPreview> {
                               image: true,
                               label:
                                   'Page ${index + 1} of ${_pages.length} of '
-                                  '${widget.printable.jobName}',
+                                  '${widget.label}',
                               child: RawImage(
                                 image: page,
                                 fit: BoxFit.contain,

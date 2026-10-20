@@ -2,7 +2,7 @@
 
 Status: **approved** (2026-10-20). Linux is deferred; everything else is in scope.
 
-Progress: phases 0–4 are done (2026-10-21). Where the build differs from this plan, the plan has been updated and the change is marked *Changed*.
+Progress: phases 0–5 are done (2026-10-21). Where the build differs from this plan, the plan has been updated and the change is marked *Changed*.
 
 ## 1. Decisions so far
 
@@ -90,7 +90,7 @@ Same layers as today: `domain` (entities, use cases), `data` (repositories, data
   - A **customer snapshot**, so old PDFs stay correct after a customer is edited.
   - Place of supply, reverse-charge flag.
   - Lines: description, HSN/SAC, quantity, unit, rate, discount, GST rate, taxable value, CGST/SGST/IGST.
-  - Totals: taxable value, tax, round-off, grand total, paid, balance.
+  - Totals: taxable value, tax, round-off, grand total. *Changed:* paid and balance are worked out from the payments rather than stored, so payments recorded offline on two devices both count.
   - Status, notes, terms, template, and a link to a related document (quote → invoice, credit note → invoice).
 - **Payment:** invoice, date, amount, method (UPI, bank transfer, cash, card, cheque), reference, receipt number.
 - **Recurring profile:** template document, frequency (weekly, monthly, quarterly, yearly), start, end or count, next run date.

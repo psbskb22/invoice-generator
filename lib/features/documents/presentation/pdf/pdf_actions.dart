@@ -22,37 +22,59 @@ abstract final class PdfActions {
   static IconData get exportIcon =>
       _export.canShare ? Icons.share_outlined : Icons.download_outlined;
 
-  /// Opens the system print dialog.
-  static Future<void> print(BuildContext context, PrintableDocument p) async {
-    final bytes = await _build(context, p);
+  /// Opens the system print dialog for a document.
+  static Future<void> print(BuildContext context, PrintableDocument p) =>
+      printPdf(context, build: () => DocumentPdf.build(p), name: p.jobName);
+
+  /// Shares a document's PDF where there is a share sheet; otherwise
+  /// saves it.
+  static Future<void> export(BuildContext context, PrintableDocument p) =>
+      exportPdf(
+        context,
+        build: () => DocumentPdf.build(p),
+        fileName: p.fileName,
+      );
+
+  /// Opens the system print dialog for the PDF [build] makes.
+  static Future<void> printPdf(
+    BuildContext context, {
+    required Future<Uint8List> Function() build,
+    required String name,
+  }) async {
+    final bytes = await _build(context, build);
     if (bytes == null) return;
-    await _export.printPdf(bytes, name: p.jobName);
+    await _export.printPdf(bytes, name: name);
   }
 
-  /// Shares the PDF where there is a share sheet; otherwise saves it.
-  static Future<void> export(BuildContext context, PrintableDocument p) async {
-    final bytes = await _build(context, p);
+  /// Shares the PDF [build] makes where there is a share sheet; otherwise
+  /// saves it as [fileName].
+  static Future<void> exportPdf(
+    BuildContext context, {
+    required Future<Uint8List> Function() build,
+    required String fileName,
+  }) async {
+    final bytes = await _build(context, build);
     if (bytes == null) return;
     if (_export.canShare) {
-      await _export.sharePdf(bytes, fileName: p.fileName);
+      await _export.sharePdf(bytes, fileName: fileName);
       return;
     }
     final saved = await _export.save(
       bytes,
-      fileName: p.fileName,
+      fileName: fileName,
       mimeType: FileExportService.pdfMimeType,
     );
     if (saved && context.mounted && !kIsWeb) {
-      showMessage(context, 'Saved ${p.fileName}');
+      showMessage(context, 'Saved $fileName');
     }
   }
 
   static Future<Uint8List?> _build(
     BuildContext context,
-    PrintableDocument p,
+    Future<Uint8List> Function() build,
   ) async {
     try {
-      return await DocumentPdf.build(p);
+      return await build();
     } catch (error) {
       if (context.mounted) {
         showMessage(context, 'Could not create the PDF: $error', error: true);

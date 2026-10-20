@@ -42,7 +42,11 @@ pw.MultiPage classicTemplate(PrintableDocument p, PdfKit k) {
   final declarations = k.declarations(p);
 
   return pw.MultiPage(
-    pageTheme: k.pageTheme(p, margin: const pw.EdgeInsets.all(28)),
+    pageTheme: k.pageTheme(
+      watermark: p.watermark,
+      watermarkColor: p.watermarkColor,
+      margin: const pw.EdgeInsets.all(28),
+    ),
     header: (context) => k.continuation(context, p),
     footer: (context) => k.footer(context, p),
     build: (context) => [

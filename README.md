@@ -34,11 +34,19 @@ GST invoicing for Indian businesses on Android, iOS, web, Windows and macOS. It 
   - Live preview beside the editor on desktop
   - Print on every platform; share on phones, save on desktop, download on
     the web
+- **Getting paid**
+  - Record full or part payments (UPI, bank transfer, cash, card, cheque);
+    each gets a receipt number, `RC/2026-27/0001`, and a receipt PDF
+  - Invoices show unpaid, partly paid, paid or overdue, and filter by it;
+    PDFs show what is paid and the balance, and paid invoices are stamped
+    PAID
+  - Reminders through your own WhatsApp or email, or copied to paste
+    anywhere
 
 ### 🚧 Next
 See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md):
-payments and receipts, reminders, quotes, credit notes, recurring invoices,
-dashboard and reports, Windows Google sign-in.
+quotes, credit notes, recurring invoices, dashboard and reports, Windows
+Google sign-in.
 
 ## Architecture
 

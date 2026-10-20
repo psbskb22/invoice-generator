@@ -13,13 +13,21 @@ import 'pdf_template.dart';
 
 /// One row of the totals block.
 class TotalRow {
-  const TotalRow(this.label, this.paise, {this.emphasis = false});
+  const TotalRow(
+    this.label,
+    this.paise, {
+    this.emphasis = false,
+    this.bold = false,
+  });
 
   final String label;
   final int paise;
 
-  /// The amount payable, set apart from the rows above it.
+  /// The document total, set apart from the rows above it.
   final bool emphasis;
+
+  /// Printed in bold without setting it apart: the balance due.
+  final bool bold;
 
   String get amount => Money.format(paise);
 }
@@ -84,15 +92,15 @@ class PrintableDocument {
     required this.business,
     required this.totals,
     required this.template,
-    required this.amountDuePaise,
+    required this.paidPaise,
   });
 
-  /// [amountDuePaise] is what is left to pay (the total until payments are
-  /// recorded); it goes into the UPI QR code.
+  /// [paidPaise] is what has been paid against an invoice so far; the rest
+  /// goes into the UPI QR code.
   factory PrintableDocument.of(
     Document document,
     Business business, {
-    int? amountDuePaise,
+    int paidPaise = 0,
     PdfTemplate? template,
   }) {
     final totals = DocumentRepository.totalsFor(document, business);
@@ -103,7 +111,7 @@ class PrintableDocument {
       template:
           template ??
           PdfTemplate.byId(document.templateId ?? business.templateId),
-      amountDuePaise: amountDuePaise ?? totals.grandTotal,
+      paidPaise: paidPaise,
     );
   }
 
@@ -111,7 +119,17 @@ class PrintableDocument {
   final Business business;
   final DocumentTotals totals;
   final PdfTemplate template;
-  final int amountDuePaise;
+  final int paidPaise;
+
+  /// What is left to pay.
+  int get amountDuePaise =>
+      totals.grandTotal > paidPaise ? totals.grandTotal - paidPaise : 0;
+
+  bool get _isPaid =>
+      _isInvoice &&
+      document.status == DocumentStatus.issued &&
+      paidPaise > 0 &&
+      amountDuePaise == 0;
 
   bool get _isInvoice => document.type == DocumentType.invoice;
 
@@ -146,11 +164,18 @@ class PrintableDocument {
 
   String get number => document.number ?? 'Draft';
 
-  /// Printed diagonally behind drafts and voided documents.
+  /// Printed diagonally behind drafts, voided and paid invoices.
   String? get watermark => switch (document.status) {
     DocumentStatus.draft => 'DRAFT',
     DocumentStatus.voided => 'VOID',
-    _ => null,
+    _ => _isPaid ? 'PAID' : null,
+  };
+
+  /// ARGB tint for [watermark]: grey, red for VOID, green for PAID.
+  int get watermarkColor => switch (watermark) {
+    'VOID' => 0xFFFDE2E2,
+    'PAID' => 0xFFDCF3E3,
+    _ => 0xFFEDEEF1,
   };
 
   /// SGST, or UTGST for supplies within a union territory without a
@@ -237,6 +262,10 @@ class PrintableDocument {
     if (totals.mode == TaxMode.interState) TotalRow('IGST', totals.igst),
     if (totals.roundOff != 0) TotalRow('Round off', totals.roundOff),
     TotalRow('Total', totals.grandTotal, emphasis: true),
+    if (_isInvoice && paidPaise > 0) ...[
+      TotalRow('Paid', -paidPaise),
+      TotalRow('Balance due', amountDuePaise, bold: true),
+    ],
   ];
 
   String get amountInWords => AmountInWords.rupees(totals.grandTotal);

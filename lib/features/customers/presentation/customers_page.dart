@@ -9,6 +9,8 @@ import '../../../app/widgets/live_query.dart';
 import '../../../core/format/dates.dart';
 import '../../../core/format/money.dart';
 import '../../documents/data/document_repository.dart';
+import '../../payments/data/payment_repository.dart';
+import '../../payments/domain/invoice_balance.dart';
 import '../../documents/domain/document.dart';
 import '../../documents/presentation/widgets/document_status_chip.dart';
 import '../data/customer_repository.dart';
@@ -162,12 +164,14 @@ class _CustomerDetail extends StatefulWidget {
 class _CustomerDetailState extends State<_CustomerDetail> {
   final _customers = sessionGet<CustomerRepository>();
   final _documents = sessionGet<DocumentRepository>();
+  final _payments = sessionGet<PaymentRepository>();
   late final _query = LiveQuery(
     () async => (
       await _customers.byId(widget.id),
       await _documents.list(type: DocumentType.invoice, customerId: widget.id),
+      await _payments.paidByDocument(),
     ),
-    triggers: [_customers.revision, _documents.revision],
+    triggers: [_customers.revision, _documents.revision, _payments.revision],
   );
 
   @override
@@ -191,7 +195,7 @@ class _CustomerDetailState extends State<_CustomerDetail> {
 
   @override
   Widget build(BuildContext context) {
-    return SignalBuilder<(Customer?, List<Document>)?>(
+    return SignalBuilder<(Customer?, List<Document>, Map<String, int>)?>(
       signal: _query.data,
       builder: (context, data, _) {
         if (data == null) {
@@ -199,7 +203,7 @@ class _CustomerDetailState extends State<_CustomerDetail> {
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        final (customer, invoices) = data;
+        final (customer, invoices, paid) = data;
         if (customer == null) {
           return Scaffold(
             appBar: AppBar(
@@ -216,6 +220,14 @@ class _CustomerDetailState extends State<_CustomerDetail> {
         final billed = invoices
             .where((d) => d.status != DocumentStatus.voided && !d.isDraft)
             .fold(0, (total, d) => total + d.totalPaise);
+        final outstanding = invoices
+            .where(InvoiceBalance.tracks)
+            .fold(
+              0,
+              (total, d) =>
+                  total +
+                  InvoiceBalance.of(d, paidPaise: paid[d.id] ?? 0).balancePaise,
+            );
 
         return Scaffold(
           appBar: AppBar(
@@ -277,7 +289,10 @@ class _CustomerDetailState extends State<_CustomerDetail> {
                       ),
                     )
                   else ...[
-                    Text('Billed so far: ${Money.format(billed)}'),
+                    Text(
+                      'Billed so far: ${Money.format(billed)} · '
+                      'Outstanding: ${Money.format(outstanding)}',
+                    ),
                     const SizedBox(height: 8),
                     for (final invoice in invoices)
                       ListTile(
@@ -289,7 +304,10 @@ class _CustomerDetailState extends State<_CustomerDetail> {
                           children: [
                             Text(Money.format(invoice.totalPaise)),
                             const SizedBox(width: 12),
-                            DocumentStatusChip(invoice.status),
+                            DocumentStateChip(
+                              invoice,
+                              paidPaise: paid[invoice.id] ?? 0,
+                            ),
                           ],
                         ),
                         onTap: () => context.go('/invoices/${invoice.id}'),

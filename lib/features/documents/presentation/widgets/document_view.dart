@@ -20,10 +20,18 @@ class DocumentView extends StatelessWidget {
     super.key,
     required this.document,
     required this.business,
+    this.paidPaise = 0,
+    this.header,
   });
 
   final Document document;
   final Business business;
+
+  /// Paid against an issued invoice, for its status.
+  final int paidPaise;
+
+  /// Shown above the document, e.g. its payments.
+  final Widget? header;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +41,7 @@ class DocumentView extends StatelessWidget {
     final placeOfSupply = IndianState.byCode(document.placeOfSupply);
     final wide = WindowSize.of(context).index >= WindowSize.medium.index;
 
-    final header = Wrap(
+    final facts = Wrap(
       spacing: 32,
       runSpacing: 12,
       children: [
@@ -42,7 +50,7 @@ class DocumentView extends StatelessWidget {
               ? 'Bill of supply'
               : document.type.label,
           document.number ?? 'Draft',
-          trailing: DocumentStatusChip(document.status),
+          trailing: DocumentStateChip(document, paidPaise: paidPaise),
         ),
         _Fact('Date', Dates.medium(document.issueDate)),
         if (document.dueDate != null)
@@ -58,7 +66,8 @@ class DocumentView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        header,
+        if (header != null) ...[header!, const SizedBox(height: 16)],
+        facts,
         const SizedBox(height: 16),
         SectionCard(
           title: 'Bill to',

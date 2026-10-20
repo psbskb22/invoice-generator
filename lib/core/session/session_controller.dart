@@ -11,6 +11,7 @@ import '../../features/business/domain/business.dart';
 import '../../features/customers/data/customer_repository.dart';
 import '../../features/documents/data/document_repository.dart';
 import '../../features/items/data/item_repository.dart';
+import '../../features/payments/data/payment_repository.dart';
 import '../data/stores.dart';
 import '../database/app_database.dart';
 import '../database/sql.dart';
@@ -213,7 +214,8 @@ class SessionController {
       ..registerSingleton<SyncEngine>(sync)
       ..registerSingleton(CustomerRepository(stores.customers))
       ..registerSingleton(ItemRepository(stores.items))
-      ..registerSingleton(DocumentRepository(stores.documents));
+      ..registerSingleton(DocumentRepository(stores.documents))
+      ..registerSingleton(PaymentRepository(stores.payments));
     state.value = SessionReady(user, business);
 
     unawaited(sync.syncNow().then((_) => sync.startLive()));

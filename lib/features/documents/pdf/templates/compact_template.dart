@@ -14,7 +14,11 @@ pw.MultiPage compactTemplate(PrintableDocument p, PdfKit k) {
   final date = p.facts.firstWhere((fact) => fact.$1 == 'Date').$2;
 
   return pw.MultiPage(
-    pageTheme: k.pageTheme(p, margin: const pw.EdgeInsets.all(24)),
+    pageTheme: k.pageTheme(
+      watermark: p.watermark,
+      watermarkColor: p.watermarkColor,
+      margin: const pw.EdgeInsets.all(24),
+    ),
     header: (context) => k.continuation(context, p),
     footer: (context) => k.footer(context, p),
     build: (context) => [

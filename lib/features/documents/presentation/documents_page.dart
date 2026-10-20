@@ -8,6 +8,10 @@ import '../../../app/widgets/list_detail_layout.dart';
 import '../../../app/widgets/live_query.dart';
 import '../../../core/format/dates.dart';
 import '../../../core/format/money.dart';
+import '../../payments/data/payment_repository.dart';
+import '../../payments/domain/invoice_balance.dart';
+import '../../payments/domain/payment.dart';
+import '../../payments/presentation/invoice_payments_panel.dart';
 import '../data/document_repository.dart';
 import '../domain/document.dart';
 import '../pdf/printable_document.dart';
@@ -45,7 +49,30 @@ class DocumentsPage extends StatelessWidget {
 
 String _article(DocumentType type) => type == DocumentType.invoice ? 'an' : 'a';
 
-enum _Filter { all, drafts, issued, voided }
+enum _Filter {
+  all('All'),
+  drafts('Drafts'),
+  issued('Issued'),
+  unpaid('Unpaid'),
+  overdue('Overdue'),
+  paid('Paid'),
+  voided('Void');
+
+  const _Filter(this.label);
+  final String label;
+
+  /// Invoices filter by payment; quotes and credit notes by status.
+  static List<_Filter> forType(DocumentType type) =>
+      type == DocumentType.invoice
+      ? const [all, drafts, unpaid, overdue, paid, voided]
+      : const [all, drafts, issued, voided];
+}
+
+typedef _Listing = ({
+  List<Document> documents,
+  Set<String> clashes,
+  Map<String, int> paid,
+});
 
 class _DocumentList extends StatefulWidget {
   const _DocumentList({required this.type, required this.selectedId});
@@ -59,15 +86,17 @@ class _DocumentList extends StatefulWidget {
 
 class _DocumentListState extends State<_DocumentList> {
   final _repository = sessionGet<DocumentRepository>();
+  final _payments = sessionGet<PaymentRepository>();
   final _search = Signal('');
   final _filter = Signal(_Filter.all);
   late final _query = LiveQuery(
     _load,
-    triggers: [_repository.revision, _search, _filter],
+    triggers: [_repository.revision, _payments.revision, _search, _filter],
   );
 
-  Future<(List<Document>, Set<String>)> _load() async {
-    final statuses = switch (_filter.value) {
+  Future<_Listing> _load() async {
+    final filter = _filter.value;
+    final statuses = switch (filter) {
       _Filter.all => null,
       _Filter.drafts => {DocumentStatus.draft},
       _Filter.issued => {
@@ -76,22 +105,44 @@ class _DocumentListState extends State<_DocumentList> {
         DocumentStatus.declined,
         DocumentStatus.converted,
       },
+      _Filter.unpaid ||
+      _Filter.overdue ||
+      _Filter.paid => {DocumentStatus.issued},
       _Filter.voided => {DocumentStatus.voided},
     };
     final documents = await _repository.list(
       type: widget.type,
       statuses: statuses,
     );
+    final paid = await _payments.paidByDocument();
+    final today = DateTime.now();
+    bool byPayment(Document document) {
+      final state = InvoiceBalance.of(
+        document,
+        paidPaise: paid[document.id] ?? 0,
+      ).state(today);
+      return switch (filter) {
+        _Filter.unpaid => state != PaymentState.paid,
+        _Filter.overdue => state == PaymentState.overdue,
+        _Filter.paid => state == PaymentState.paid,
+        _ => true,
+      };
+    }
+
     final query = _search.value.trim().toLowerCase();
-    final matching = query.isEmpty
-        ? documents
-        : [
-            for (final document in documents)
-              if ((document.number?.toLowerCase().contains(query) ?? false) ||
-                  (document.party?.name.toLowerCase().contains(query) ?? false))
-                document,
-          ];
-    return (matching, await _repository.clashingNumbers(widget.type));
+    final matching = [
+      for (final document in documents)
+        if (byPayment(document) &&
+            (query.isEmpty ||
+                (document.number?.toLowerCase().contains(query) ?? false) ||
+                (document.party?.name.toLowerCase().contains(query) ?? false)))
+          document,
+    ];
+    return (
+      documents: matching,
+      clashes: await _repository.clashingNumbers(widget.type),
+      paid: paid,
+    );
   }
 
   @override
@@ -129,38 +180,35 @@ class _DocumentListState extends State<_DocumentList> {
           ),
           SignalBuilder<_Filter>(
             signal: _filter,
-            builder: (context, filter, _) => SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+            // Wraps rather than scrolls: a mouse cannot drag a row along.
+            builder: (context, filter, _) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  for (final option in _Filter.values)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(switch (option) {
-                          _Filter.all => 'All',
-                          _Filter.drafts => 'Drafts',
-                          _Filter.issued => 'Issued',
-                          _Filter.voided => 'Void',
-                        }),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final option in _Filter.forType(widget.type))
+                      ChoiceChip(
+                        label: Text(option.label),
                         selected: filter == option,
                         onSelected: (_) => _filter.value = option,
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
           const SizedBox(height: 8),
           Expanded(
-            child: SignalBuilder<(List<Document>, Set<String>)?>(
+            child: SignalBuilder<_Listing?>(
               signal: _query.data,
               builder: (context, data, _) {
                 if (data == null) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                final (documents, clashes) = data;
+                final (:documents, :clashes, :paid) = data;
                 return Column(
                   children: [
                     if (clashes.isNotEmpty)
@@ -172,7 +220,7 @@ class _DocumentListState extends State<_DocumentList> {
                         ),
                         actions: const [SizedBox.shrink()],
                       ),
-                    Expanded(child: _list(documents)),
+                    Expanded(child: _list(documents, paid)),
                   ],
                 );
               },
@@ -183,7 +231,7 @@ class _DocumentListState extends State<_DocumentList> {
     );
   }
 
-  Widget _list(List<Document> documents) {
+  Widget _list(List<Document> documents, Map<String, int> paid) {
     final type = widget.type;
     if (documents.isEmpty) {
       return _search.value.isEmpty && _filter.value == _Filter.all
@@ -229,7 +277,7 @@ class _DocumentListState extends State<_DocumentList> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                DocumentStatusChip(document.status),
+                DocumentStateChip(document, paidPaise: paid[document.id] ?? 0),
               ],
             ),
           ),
@@ -253,10 +301,16 @@ class DocumentDetail extends StatefulWidget {
 
 class _DocumentDetailState extends State<DocumentDetail> {
   final _repository = sessionGet<DocumentRepository>();
-  late final _query = LiveQuery(
-    () => _repository.byId(widget.id),
-    triggers: [_repository.revision],
-  );
+  final _payments = sessionGet<PaymentRepository>();
+  late final _query = LiveQuery(() async {
+    final document = await _repository.byId(widget.id);
+    return (
+      document: document,
+      payments: document == null
+          ? const <Payment>[]
+          : await _payments.list(documentId: document.id),
+    );
+  }, triggers: [_repository.revision, _payments.revision]);
 
   @override
   void dispose() {
@@ -282,7 +336,15 @@ class _DocumentDetailState extends State<DocumentDetail> {
     }
   }
 
-  Future<void> _void(Document document) async {
+  Future<void> _void(Document document, List<Payment> payments) async {
+    if (payments.isNotEmpty) {
+      showMessage(
+        context,
+        'This invoice has payments. Remove them before voiding it.',
+        error: true,
+      );
+      return;
+    }
     final ok = await confirm(
       context,
       title: 'Void ${document.number}?',
@@ -319,12 +381,14 @@ class _DocumentDetailState extends State<DocumentDetail> {
 
   @override
   Widget build(BuildContext context) {
-    return SignalBuilder<Document?>(
+    return SignalBuilder<({Document? document, List<Payment> payments})?>(
       signal: _query.data,
-      builder: (context, document, _) {
+      builder: (context, data, _) {
         final back = ListDetailLayout.isSplit(context)
             ? null
             : BackButton(onPressed: () => context.go(_base));
+        final document = data?.document;
+        final payments = data?.payments ?? const <Payment>[];
         if (document == null) {
           return Scaffold(
             appBar: AppBar(automaticallyImplyLeading: false, leading: back),
@@ -362,14 +426,14 @@ class _DocumentDetailState extends State<DocumentDetail> {
                 onSelected: (action) => switch (action) {
                   'print' => PdfActions.print(
                     context,
-                    PrintableDocument.of(document, currentBusiness()),
+                    _printable(document, payments),
                   ),
                   'export' => PdfActions.export(
                     context,
-                    PrintableDocument.of(document, currentBusiness()),
+                    _printable(document, payments),
                   ),
                   'duplicate' => _duplicate(document),
-                  'void' => _void(document),
+                  'void' => _void(document, payments),
                   'delete' => _delete(document),
                   _ => null,
                 },
@@ -397,9 +461,23 @@ class _DocumentDetailState extends State<DocumentDetail> {
               const SizedBox(width: 8),
             ],
           ),
-          body: DocumentView(document: document, business: currentBusiness()),
+          body: DocumentView(
+            document: document,
+            business: currentBusiness(),
+            paidPaise: payments.fold(0, (sum, p) => sum + p.amountPaise),
+            header: InvoiceBalance.tracks(document)
+                ? InvoicePaymentsPanel(invoice: document, payments: payments)
+                : null,
+          ),
         );
       },
     );
   }
+
+  PrintableDocument _printable(Document document, List<Payment> payments) =>
+      PrintableDocument.of(
+        document,
+        currentBusiness(),
+        paidPaise: payments.fold(0, (sum, p) => sum + p.amountPaise),
+      );
 }
