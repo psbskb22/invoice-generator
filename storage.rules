@@ -1,0 +1,22 @@
+rules_version = '2';
+
+// Logos, signatures and attachments live under their business and belong
+// to its owner, checked against Firestore.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /businesses/{businessId}/{allPaths=**} {
+      function ownsBusiness() {
+        return request.auth != null &&
+          firestore.get(/databases/(default)/documents/businesses/$(businessId)).data.ownerUid == request.auth.uid;
+      }
+
+      allow read: if ownsBusiness();
+      // Images and PDFs up to 5 MB.
+      allow write: if ownsBusiness()
+        && request.resource.size < 5 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*')
+            || request.resource.contentType == 'application/pdf');
+      allow delete: if ownsBusiness();
+    }
+  }
+}

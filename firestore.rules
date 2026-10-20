@@ -1,0 +1,39 @@
+rules_version = '2';
+
+// Each business, and everything under it, belongs to its owner alone.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function ownsBusiness(businessId) {
+      return signedIn() &&
+        get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerUid == request.auth.uid;
+    }
+
+    // Profile written at sign-up.
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /businesses/{businessId} {
+      // Lists only succeed when filtered to the caller's own businesses.
+      allow read: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == request.auth.uid;
+      // Deletions are tombstones (deletedAt), never real deletes.
+      allow delete: if false;
+
+      // Customers, items, documents, payments, recurring profiles, counters.
+      match /{collection}/{recordId} {
+        allow read: if ownsBusiness(businessId);
+        allow create, update: if ownsBusiness(businessId)
+          && request.resource.data.id == recordId;
+        allow delete: if false;
+      }
+    }
+  }
+}
