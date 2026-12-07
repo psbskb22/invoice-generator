@@ -137,18 +137,23 @@ void main() {
     final current = await issueInvoice(tester, app);
     await app.go('/invoices');
 
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Overdue'));
-    await app.settle();
+    // The filters scroll sideways when the list is narrow.
+    Future<void> filter(String label) async {
+      final chip = find.widgetWithText(ChoiceChip, label);
+      await tester.ensureVisible(chip);
+      await tester.tap(chip);
+      await app.settle();
+    }
+
+    await filter('Overdue');
     expect(find.textContaining(late.number!), findsOneWidget);
     expect(find.textContaining(current.number!), findsNothing);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Unpaid'));
-    await app.settle();
+    await filter('Unpaid');
     expect(find.textContaining(late.number!), findsOneWidget);
     expect(find.textContaining(current.number!), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Paid'));
-    await app.settle();
+    await filter('Paid');
     expect(find.textContaining('INV/'), findsNothing);
 
     await app.close();

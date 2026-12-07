@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:just_di/just_di.dart';
@@ -57,6 +58,9 @@ class _ReportsPageState extends State<ReportsPage> {
     () => _loader.load(currentBusiness()),
     triggers: _loader.triggers,
   );
+
+  /// The widest the reports get, wide enough for most GST tables.
+  static const _maxWidth = 1200.0;
 
   var _kind = ReportKind.sales;
   var _financialYear = FinancialYear.of(DateTime.now());
@@ -138,36 +142,46 @@ class _ReportsPageState extends State<ReportsPage> {
           ),
           body: data == null
               ? const Center(child: CircularProgressIndicator())
-              : ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    _controls(data),
-                    const SizedBox(height: 16),
-                    if (_kind.isGst &&
-                        data.business.registration != GstRegistration.regular)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: _Note(
-                          data.business.registration ==
-                                  GstRegistration.composition
-                              ? 'Composition businesses file CMP-08 and '
-                                    'GSTR-4 rather than these returns; the '
-                                    'figures are for reference.'
-                              : 'Your business is not registered for GST, '
-                                    'so there is nothing to file.',
-                        ),
+              : LayoutBuilder(
+                  builder: (context, constraints) => ListView(
+                    // Centred and at most _maxWidth wide on big screens,
+                    // still scrolling from anywhere in the page.
+                    padding: EdgeInsets.symmetric(
+                      horizontal: math.max(
+                        16,
+                        (constraints.maxWidth - _maxWidth) / 2,
                       ),
-                    for (final table in tables) ...[
-                      ReportTableCard(
-                        table: table,
-                        fileName: '${_fileStem}_${table.title}'.replaceAll(
-                          ' ',
-                          '-',
-                        ),
-                      ),
+                      vertical: 16,
+                    ),
+                    children: [
+                      _controls(data),
                       const SizedBox(height: 16),
+                      if (_kind.isGst &&
+                          data.business.registration != GstRegistration.regular)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: _Note(
+                            data.business.registration ==
+                                    GstRegistration.composition
+                                ? 'Composition businesses file CMP-08 and '
+                                      'GSTR-4 rather than these returns; the '
+                                      'figures are for reference.'
+                                : 'Your business is not registered for GST, '
+                                      'so there is nothing to file.',
+                          ),
+                        ),
+                      for (final table in tables) ...[
+                        ReportTableCard(
+                          table: table,
+                          fileName: '${_fileStem}_${table.title}'.replaceAll(
+                            ' ',
+                            '-',
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
         );
       },
@@ -177,20 +191,20 @@ class _ReportsPageState extends State<ReportsPage> {
   Widget _controls(ReportData data) {
     final years = _years(data);
     final months = ReportPeriod.financialYear(_financialYear).months;
+    final theme = Theme.of(context);
     return Wrap(
-      spacing: 16,
+      spacing: 12,
       runSpacing: 12,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         // Four labelled segments do not fit a phone.
         if (WindowSize.of(context).isCompact)
-          DropdownButton<ReportKind>(
+          _Select<ReportKind>(
             value: _kind,
-            items: [
-              for (final kind in ReportKind.values)
-                DropdownMenuItem(value: kind, child: Text(kind.label)),
+            groups: [
+              [for (final kind in ReportKind.values) (kind, kind.label)],
             ],
-            onChanged: (kind) => setState(() => _kind = kind!),
+            onChanged: (kind) => setState(() => _kind = kind),
           )
         else
           SegmentedButton<ReportKind>(
@@ -204,45 +218,93 @@ class _ReportsPageState extends State<ReportsPage> {
                 setState(() => _kind = selected.single),
           ),
         if (_kind == ReportKind.receivables)
-          Text('As of ${Dates.medium(DateTime.now())}')
+          Text(
+            'As of ${Dates.medium(DateTime.now())}',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          )
         else ...[
-          DropdownButton<String>(
+          _Select<String>(
             value: years.contains(_financialYear)
                 ? _financialYear
                 : years.first,
-            items: [
-              for (final year in years)
-                DropdownMenuItem(value: year, child: Text('FY $year')),
+            groups: [
+              [for (final year in years) (year, 'FY $year')],
             ],
-            onChanged: (year) => setState(() => _financialYear = year!),
+            onChanged: (year) => setState(() => _financialYear = year),
           ),
-          DropdownButton<_Span>(
+          _Select<_Span>(
             value: _span,
-            items: [
-              const DropdownMenuItem(
-                value: (kind: 'year', index: 0),
-                child: Text('Whole year'),
-              ),
-              for (final (q, label) in const [
-                (1, 'Apr–Jun'),
-                (2, 'Jul–Sep'),
-                (3, 'Oct–Dec'),
-                (4, 'Jan–Mar'),
-              ])
-                DropdownMenuItem(
-                  value: (kind: 'quarter', index: q),
-                  child: Text('Q$q ($label)'),
-                ),
-              for (var m = 1; m <= months.length; m++)
-                DropdownMenuItem(
-                  value: (kind: 'month', index: m),
-                  child: Text(months[m - 1].label),
-                ),
+            groups: [
+              [((kind: 'year', index: 0), 'Whole year')],
+              [
+                for (final (q, label) in const [
+                  (1, 'Apr–Jun'),
+                  (2, 'Jul–Sep'),
+                  (3, 'Oct–Dec'),
+                  (4, 'Jan–Mar'),
+                ])
+                  ((kind: 'quarter', index: q), 'Q$q ($label)'),
+              ],
+              [
+                for (var m = 1; m <= months.length; m++)
+                  ((kind: 'month', index: m), months[m - 1].label),
+              ],
             ],
-            onChanged: (span) => setState(() => _span = span!),
+            onChanged: (span) => setState(() => _span = span),
           ),
         ],
       ],
+    );
+  }
+}
+
+/// An outlined button showing the current choice that opens a menu of the
+/// others, the same height and outline as the segmented button beside it.
+class _Select<T> extends StatelessWidget {
+  const _Select({
+    required this.value,
+    required this.groups,
+    required this.onChanged,
+  });
+
+  final T value;
+
+  /// The choices and their labels, with a divider between groups.
+  final List<List<(T, String)>> groups;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = groups
+        .expand((group) => group)
+        .firstWhere((choice) => choice.$1 == value)
+        .$2;
+    return MenuAnchor(
+      menuChildren: [
+        for (var g = 0; g < groups.length; g++) ...[
+          if (g > 0) const Divider(height: 9),
+          for (final (choice, text) in groups[g])
+            MenuItemButton(
+              onPressed: () => onChanged(choice),
+              leadingIcon: Icon(
+                Icons.check,
+                size: 18,
+                // Kept in place so the labels line up.
+                color: choice == value ? null : Colors.transparent,
+              ),
+              child: Text(text),
+            ),
+        ],
+      ],
+      builder: (context, controller, _) => OutlinedButton.icon(
+        onPressed: () =>
+            controller.isOpen ? controller.close() : controller.open(),
+        icon: const Icon(Icons.expand_more, size: 18),
+        iconAlignment: IconAlignment.end,
+        label: Text(label),
+      ),
     );
   }
 }

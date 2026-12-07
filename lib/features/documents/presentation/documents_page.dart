@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:go_router/go_router.dart';
 import 'package:just_signals/just_signals.dart';
 import 'package:material_ui/material_ui.dart';
@@ -187,14 +189,17 @@ class _DocumentListState extends State<_DocumentList> {
           ),
           SignalBuilder<_Filter>(
             signal: _filter,
-            // Wraps rather than scrolls: a mouse cannot drag a row along.
-            builder: (context, filter, _) => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Wrap(
+            // One row that scrolls on narrow screens, by mouse too.
+            builder: (context, filter, _) => ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(
+                dragDevices: PointerDeviceKind.values.toSet(),
+                scrollbars: false,
+              ),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
                   spacing: 8,
-                  runSpacing: 8,
                   children: [
                     for (final option in _Filter.forType(widget.type))
                       ChoiceChip(

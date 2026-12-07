@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's page colour (AppTheme.lightBackground), so launch flows
+         into the first frame without a flash. -->
+    <color name="app_background">#F6F7FB</color>
+</resources>

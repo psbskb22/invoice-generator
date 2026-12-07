@@ -3,7 +3,7 @@
     "short_name": "Invoices",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#FFFFFF",
+    "background_color": "#F6F7FB",
     "theme_color": "#4F46E5",
     "description": "Create GST invoices, quotes and receipts, and track payments.",
     "orientation": "any",

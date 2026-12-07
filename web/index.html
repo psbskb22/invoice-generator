@@ -20,6 +20,12 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Create GST invoices, quotes and receipts, and track payments.">
 
+  <!-- The app's page colours (AppTheme.lightBackground, darkBackground) for
+       the browser bar and the page behind the app while it loads. -->
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F6F7FB" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F1218" media="(prefers-color-scheme: dark)">
+
   <!--
     Uncomment the tag below to lay the app out underneath the parts of the
     screen that the device obstructs, such as a display cutout, the rounded
@@ -34,7 +40,7 @@
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Invoices">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
@@ -43,8 +49,37 @@
 
   <title>Invoice Generator</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    html, body { height: 100%; margin: 0; background: #F6F7FB; }
+    @media (prefers-color-scheme: dark) {
+      html, body { background: #0F1218; }
+    }
+    /* The app icon, gently pulsing, until the first frame replaces it. */
+    #loading {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #loading img { animation: pulse 1.6s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: 0.55; transform: scale(0.96); } }
+    @media (prefers-reduced-motion: reduce) {
+      #loading img { animation: none; }
+    }
+  </style>
 </head>
 <body>
+  <div id="loading" role="progressbar" aria-label="Loading Invoice Generator">
+    <img src="icons/Icon-192.png" alt="" width="96" height="96">
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var loading = document.getElementById('loading');
+      if (loading) loading.remove();
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

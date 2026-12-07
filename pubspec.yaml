@@ -113,8 +113,10 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # Noto Sans for PDFs (SIL Open Font License, see assets/fonts/OFL.txt)
+  # The app logo, and Noto Sans for PDFs (SIL Open Font License, see
+  # assets/fonts/OFL.txt)
   assets:
+    - assets/brand/
     - assets/fonts/
 
   # To add assets to your application, add an assets section, like this:

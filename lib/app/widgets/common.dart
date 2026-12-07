@@ -120,7 +120,6 @@ class SearchField extends StatelessWidget {
         hintText: hint,
         prefixIcon: const Icon(Icons.search),
         isDense: true,
-        border: const OutlineInputBorder(),
       ),
     );
   }

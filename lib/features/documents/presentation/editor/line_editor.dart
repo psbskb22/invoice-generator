@@ -178,8 +178,83 @@ class _LineEditorState extends State<LineEditor> {
       ),
     );
 
-    Widget sized(double width, Widget child) =>
-        SizedBox(width: width, child: child);
+    // Each field with its share of a row's width.
+    final fields = <(int, Widget)>[
+      (
+        4,
+        TextFormField(
+          controller: _hsnSac,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: const InputDecoration(
+            labelText: 'HSN/SAC',
+            isDense: true,
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+          ),
+          onChanged: (value) => widget.onChanged(_copy(hsnSac: value)),
+        ),
+      ),
+      (
+        3,
+        TextFormField(
+          controller: _quantity,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+          ],
+          textAlign: TextAlign.end,
+          decoration: const InputDecoration(
+            labelText: 'Qty',
+            isDense: true,
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+          ),
+          validator: (value) {
+            final quantity = double.tryParse(value ?? '');
+            return quantity == null || quantity <= 0 ? '> 0' : null;
+          },
+          onChanged: (value) {
+            final quantity = double.tryParse(value);
+            if (quantity != null) {
+              widget.onChanged(_copy(quantity: quantity));
+            }
+          },
+        ),
+      ),
+      (
+        4,
+        UnitDropdownField(
+          unit: _line.unit,
+          dense: true,
+          onChanged: (unit) => widget.onChanged(_copy(unit: unit)),
+        ),
+      ),
+      (
+        5,
+        MoneyFormField(
+          label: widget.pricesIncludeTax ? 'Rate incl. GST' : 'Rate',
+          paise: _line.ratePaise,
+          dense: true,
+          onChanged: (paise) => widget.onChanged(_copy(ratePaise: paise ?? 0)),
+        ),
+      ),
+      (
+        3,
+        PercentFormField(
+          label: 'Disc.',
+          basisPoints: _line.discountBp,
+          dense: true,
+          onChanged: (bp) => widget.onChanged(_copy(discountBp: bp)),
+        ),
+      ),
+      (
+        4,
+        GstRateDropdownField(
+          basisPoints: _line.gstRateBp,
+          dense: true,
+          onChanged: (bp) => widget.onChanged(_copy(gstRateBp: bp)),
+        ),
+      ),
+    ];
 
     return Card(
       margin: EdgeInsets.zero,
@@ -206,98 +281,48 @@ class _LineEditorState extends State<LineEditor> {
               ],
             ),
             const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.only(left: 28, right: 8),
-              child: Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  sized(
-                    100,
-                    TextFormField(
-                      controller: _hsnSac,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: const InputDecoration(
-                        labelText: 'HSN/SAC',
-                        isDense: true,
+            LayoutBuilder(
+              builder: (context, constraints) {
+                // Indented under the description when there is room; all six
+                // fields in a row when wide, two rows of three otherwise.
+                final indent = constraints.maxWidth >= 480 ? 28.0 : 0.0;
+                final perRow = constraints.maxWidth - indent >= 680 ? 6 : 3;
+                return Padding(
+                  padding: EdgeInsets.only(left: indent, right: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
+                    children: [
+                      for (var i = 0; i < fields.length; i += perRow)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 12,
+                          children: [
+                            for (final (flex, field)
+                                in fields.skip(i).take(perRow))
+                              Expanded(flex: flex, child: field),
+                          ],
+                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            'Amount',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            Money.format(widget.amounts.total),
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ],
                       ),
-                      onChanged: (value) =>
-                          widget.onChanged(_copy(hsnSac: value)),
-                    ),
+                    ],
                   ),
-                  sized(
-                    84,
-                    TextFormField(
-                      controller: _quantity,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                      ],
-                      textAlign: TextAlign.end,
-                      decoration: const InputDecoration(
-                        labelText: 'Qty',
-                        isDense: true,
-                      ),
-                      validator: (value) {
-                        final quantity = double.tryParse(value ?? '');
-                        return quantity == null || quantity <= 0 ? '> 0' : null;
-                      },
-                      onChanged: (value) {
-                        final quantity = double.tryParse(value);
-                        if (quantity != null) {
-                          widget.onChanged(_copy(quantity: quantity));
-                        }
-                      },
-                    ),
-                  ),
-                  sized(
-                    100,
-                    UnitDropdownField(
-                      unit: _line.unit,
-                      dense: true,
-                      onChanged: (unit) => widget.onChanged(_copy(unit: unit)),
-                    ),
-                  ),
-                  sized(
-                    130,
-                    MoneyFormField(
-                      label: widget.pricesIncludeTax
-                          ? 'Rate incl. GST'
-                          : 'Rate',
-                      paise: _line.ratePaise,
-                      dense: true,
-                      onChanged: (paise) =>
-                          widget.onChanged(_copy(ratePaise: paise ?? 0)),
-                    ),
-                  ),
-                  sized(
-                    84,
-                    PercentFormField(
-                      label: 'Disc.',
-                      basisPoints: _line.discountBp,
-                      dense: true,
-                      onChanged: (bp) =>
-                          widget.onChanged(_copy(discountBp: bp)),
-                    ),
-                  ),
-                  sized(
-                    104,
-                    GstRateDropdownField(
-                      basisPoints: _line.gstRateBp,
-                      dense: true,
-                      onChanged: (bp) => widget.onChanged(_copy(gstRateBp: bp)),
-                    ),
-                  ),
-                  Text(
-                    Money.format(widget.amounts.total),
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ],
-              ),
+                );
+              },
             ),
           ],
         ),

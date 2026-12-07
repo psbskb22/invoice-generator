@@ -65,6 +65,7 @@ class _MoneyFormFieldState extends State<MoneyFormField> {
         labelText: widget.label,
         prefixText: '₹ ',
         isDense: widget.dense,
+        floatingLabelBehavior: _labelBehavior(widget.dense),
       ),
       validator: (value) {
         final text = value?.trim() ?? '';
@@ -107,6 +108,7 @@ class PercentFormField extends StatelessWidget {
         labelText: label,
         suffixText: '%',
         isDense: dense,
+        floatingLabelBehavior: _labelBehavior(dense),
       ),
       validator: (value) {
         final text = value?.trim() ?? '';
@@ -245,7 +247,11 @@ class GstRateDropdownField extends StatelessWidget {
       initialValue: basisPoints,
       isExpanded: true,
       isDense: dense,
-      decoration: InputDecoration(labelText: label, isDense: dense),
+      decoration: InputDecoration(
+        labelText: label,
+        isDense: dense,
+        floatingLabelBehavior: _labelBehavior(dense),
+      ),
       items: [
         for (final rate in rates)
           DropdownMenuItem(
@@ -285,7 +291,11 @@ class UnitDropdownField extends StatelessWidget {
       initialValue: unit,
       isExpanded: true,
       isDense: dense,
-      decoration: InputDecoration(labelText: 'Unit', isDense: dense),
+      decoration: InputDecoration(
+        labelText: 'Unit',
+        isDense: dense,
+        floatingLabelBehavior: _labelBehavior(dense),
+      ),
       items: [
         for (final code in units)
           DropdownMenuItem(value: code, child: Text(code)),
@@ -294,3 +304,8 @@ class UnitDropdownField extends StatelessWidget {
     );
   }
 }
+
+/// Dense fields sit in narrow grids: their labels stay above the box, where
+/// they fit, instead of truncating inside it.
+FloatingLabelBehavior? _labelBehavior(bool dense) =>
+    dense ? FloatingLabelBehavior.always : null;

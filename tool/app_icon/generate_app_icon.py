@@ -16,6 +16,8 @@ Writes:
   icons are opaque, as the App Store requires.
 - Web: favicon, PWA icons (plain and maskable) and an Apple touch icon.
 - Windows: app_icon.ico with sizes from 16 to 256.
+- App: assets/brand/logo.png at 1x to 3x, the logo in the sidebar and on
+  the sign-in screens.
 """
 
 import json
@@ -332,7 +334,15 @@ def windows():
     print(f"  {path.relative_to(ROOT).as_posix()} ({', '.join(map(str, sizes))}px)")
 
 
+def app():
+    """The logo the app itself shows, 64 logical px at each resolution."""
+    folder = ROOT / "assets" / "brand"
+    for scale in (1, 2, 3):
+        variant = folder if scale == 1 else folder / f"{scale}.0x"
+        save(icon("rounded", 64 * scale), variant / "logo.png")
+
+
 if __name__ == "__main__":
-    for platform in (android, ios, macos, web, windows):
+    for platform in (android, ios, macos, web, windows, app):
         print(f"{platform.__name__}:")
         platform()

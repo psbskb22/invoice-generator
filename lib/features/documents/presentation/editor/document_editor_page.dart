@@ -493,10 +493,12 @@ class _TotalsBar extends StatelessWidget {
       ],
     );
 
+    // A raised bar, like the cards, set off from the form by a line.
     return Material(
-      color: theme.colorScheme.surfaceContainer,
+      color: theme.cardTheme.color ?? theme.colorScheme.surfaceContainer,
+      shape: Border(top: BorderSide(color: theme.colorScheme.outlineVariant)),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
             Expanded(

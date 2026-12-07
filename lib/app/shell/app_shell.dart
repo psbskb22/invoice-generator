@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/layout/window_size.dart';
 import '../../features/auth/presentation/controller/auth_controller.dart';
 import '../../features/auth/presentation/controller/auth_state.dart';
+import '../widgets/app_logo.dart';
 import 'app_destination.dart';
 import 'sync_status_indicator.dart';
 
@@ -71,22 +72,30 @@ class _CompactShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const shown = AppDestination.compactBar;
+    final theme = Theme.of(context);
     return Scaffold(
       body: child,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex(current, shown) ?? 0,
-        onDestinationSelected: (index) => index < shown.length
-            ? context.go(shown[index].path)
-            : _showMore(context, shown),
-        destinations: [
-          for (final destination in shown)
-            NavigationDestination(
-              icon: Icon(destination.icon),
-              selectedIcon: Icon(destination.selectedIcon),
-              label: destination.label,
-            ),
-          const NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(color: theme.colorScheme.outlineVariant),
+          ),
+        ),
+        child: NavigationBar(
+          selectedIndex: _selectedIndex(current, shown) ?? 0,
+          onDestinationSelected: (index) => index < shown.length
+              ? context.go(shown[index].path)
+              : _showMore(context, shown),
+          destinations: [
+            for (final destination in shown)
+              NavigationDestination(
+                icon: Icon(destination.icon),
+                selectedIcon: Icon(destination.selectedIcon),
+                label: destination.label,
+              ),
+            const NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
+          ],
+        ),
       ),
     );
   }
@@ -166,17 +175,17 @@ class _SidebarShell extends StatelessWidget {
 
     final children = <Widget>[
       Padding(
-        padding: const EdgeInsets.fromLTRB(28, 24, 16, 16),
+        padding: const EdgeInsets.fromLTRB(20, 20, 16, 16),
         child: Row(
           children: [
-            Icon(Icons.receipt_long, color: theme.colorScheme.primary),
+            const AppLogo(size: 36),
             const SizedBox(width: 12),
             Flexible(
               child: Text(
                 'Invoice Generator',
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -203,11 +212,13 @@ class _SidebarShell extends StatelessWidget {
                   child: Divider(),
                 )
               : Padding(
-                  padding: const EdgeInsets.fromLTRB(28, 16, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(28, 16, 16, 6),
                   child: Text(
-                    group,
-                    style: theme.textTheme.labelMedium?.copyWith(
+                    group.toUpperCase(),
+                    style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.8,
                     ),
                   ),
                 ),
@@ -229,7 +240,9 @@ class _SidebarShell extends StatelessWidget {
           SizedBox(
             width: width,
             child: ColoredBox(
-              color: theme.colorScheme.surfaceContainerLow,
+              color:
+                  theme.navigationDrawerTheme.backgroundColor ??
+                  theme.colorScheme.surfaceContainerLow,
               child: Column(
                 children: [
                   Expanded(
