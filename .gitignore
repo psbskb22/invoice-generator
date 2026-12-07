@@ -45,9 +45,6 @@ app.*.map.json
 /android/app/release
 /android/build/
 
-# Local checkouts of Just_* packages (separate git repos, linked by path)
-/packages/
-
 # FVM Version Cache
 .fvm/
 
