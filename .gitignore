@@ -56,6 +56,8 @@ pubspec_overrides.yaml
 # Firebase config
 firebase.json
 .firebaserc
+# The Firebase CLI's cache of what Hosting deploys uploaded
+.firebase/
 lib/firebase_options*.dart
 **/google-services.json
 **/GoogleService-Info.plist

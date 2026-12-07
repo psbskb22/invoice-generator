@@ -58,13 +58,58 @@ once:
 Then deploy:
 
 ```bash
-firebase deploy --only firestore:rules,storage
+firebase deploy --only firestore:rules,storage --project invoice-generator-334e5
 ```
 
 Until the rules are deployed, Firestore uses whatever rules the project has
 now; the app's sync fails if they deny access.
 
-## 6. Data layout
+Storage rules need Storage set up first: console → **Storage → Get
+Started** (new projects need the Blaze plan for it). Without it the deploy
+stops with "Firebase Storage has not been set up". The app does not use
+Storage yet, so until then deploy the Firestore rules alone with
+`--only firestore:rules`.
+
+## 6. Hosting the web app
+
+The web build is served by Firebase Hosting at
+<https://invoice-generator-334e5.web.app>. Add the hosting settings to your
+local `firebase.json` once:
+
+```json
+"hosting": {
+  "public": "build/web",
+  "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+  "rewrites": [{ "source": "**", "destination": "/index.html" }],
+  "headers": [
+    {
+      "source": "**",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    }
+  ]
+}
+```
+
+- `rewrites`: the app uses path URLs (`/invoices/42`), so every path serves
+  `index.html` and the app's router takes it from there. Without it,
+  reloading any page but the first gives a 404.
+- `headers`: Flutter's file names (`main.dart.js` and the rest) stay the
+  same from build to build, so browsers check for a newer copy on every
+  visit and pick up a deploy at once. Unchanged files come back as 304s, so
+  this costs little.
+
+Build and deploy:
+
+```bash
+just flutter build web --release
+firebase deploy --only hosting --project invoice-generator-334e5
+```
+
+Sign-in works there as is: Firebase Auth authorizes the project's `web.app`
+and `firebaseapp.com` domains. For a custom domain, add it under
+Authentication → Settings → **Authorized domains**.
+
+## 7. Data layout
 
 ```
 businesses/{businessId}        the business profile (ownerUid, GSTIN, …)
