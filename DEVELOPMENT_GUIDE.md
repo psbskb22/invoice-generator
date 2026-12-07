@@ -205,7 +205,7 @@ test/
 
 **Run Tests:**
 ```bash
-flutter test
+just flutter test
 ```
 
 ## Firebase Setup
@@ -261,15 +261,16 @@ service firebase.storage {
 ## Running the Application
 
 ### Prerequisites:
-- Flutter SDK 3.50.0 (pinned in `.fvmrc`)
-- Dart SDK 3.14+
+- [just](https://pub.dev/packages/just_core_cli)
+  (`dart pub global activate just_core_cli`), which runs the Flutter 3.50.0
+  (Dart 3.14) pinned in `just.json`; `just sdk install` installs it
 - Firebase project configured
 - Android/iOS development setup
 
 ### Steps:
 1. **Install dependencies** (all from pub.dev):
    ```bash
-   flutter pub get
+   just flutter pub get
    ```
 
 2. **Configure Firebase:**
@@ -279,7 +280,7 @@ service firebase.storage {
 
 3. **Run the app:**
    ```bash
-   flutter run
+   just flutter run
    ```
 
 ## Next Steps for Development

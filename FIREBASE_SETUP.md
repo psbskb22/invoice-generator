@@ -97,8 +97,8 @@ OAuth client:
    `GOOGLE_DESKTOP_CLIENT_SECRET`.
 3. Run or build with the file:
    ```bash
-   flutter run -d windows --dart-define-from-file=google_desktop.env
-   flutter build windows --dart-define-from-file=google_desktop.env
+   just flutter run -d windows --dart-define-from-file=google_desktop.env
+   just flutter build windows --dart-define-from-file=google_desktop.env
    ```
 
 Clicking **Continue with Google** opens the browser; after choosing an

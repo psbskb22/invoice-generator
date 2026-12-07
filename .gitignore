@@ -45,8 +45,11 @@ app.*.map.json
 /android/app/release
 /android/build/
 
-# FVM Version Cache
-.fvm/
+# Links to local checkouts (`just dev link`): machine-local.
+pubspec_overrides.yaml
+
+# What changes by `just` and its plugins moved aside: restorable.
+.just_trash/
 
 # Secrets and per-developer config. Never commit these.
 # Regenerate the Firebase files with `flutterfire configure`.

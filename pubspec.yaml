@@ -98,6 +98,10 @@ dev_dependencies:
   # Testing
   mocktail: ^1.0.4
 
+  # The `just` tool, pinned so everyone runs the same version on this project
+  # (Flutter itself is pinned in just.json)
+  just_core_cli: ^0.3.0
+
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 

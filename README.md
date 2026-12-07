@@ -89,7 +89,7 @@ lib/
 
 ## Tech Stack
 
-- **Framework**: Flutter 3.50.0 (pinned with FVM)
+- **Framework**: Flutter 3.50.0 (pinned in `just.json`)
 - **UI**: material_ui (Material widgets, no longer part of the framework)
 - **State Management**: just_signals
 - **Backend**: Firebase Auth and Cloud Firestore
@@ -105,8 +105,10 @@ lib/
 ## Getting Started
 
 ### Prerequisites
-- Flutter SDK 3.50.0 (`fvm install` picks it up from `.fvmrc`)
-- Dart SDK 3.14 or higher
+- [just](https://pub.dev/packages/just_core_cli): `dart pub global activate just_core_cli`.
+  `just flutter …` runs the Flutter the project pins in `just.json` (3.50.0,
+  with Dart 3.14); `just sdk install` installs it if it is not on the machine,
+  and `just doctor` checks the setup. VS Code asks `just sdk path` for it.
 - Firebase project (see [FIREBASE_SETUP.md](FIREBASE_SETUP.md))
 
 ### Installation
@@ -119,7 +121,7 @@ lib/
 
 2. **Install dependencies** (all from pub.dev)
    ```bash
-   flutter pub get
+   just flutter pub get
    ```
 
 3. **Set up Firebase**
@@ -129,19 +131,19 @@ lib/
 4. **Run the app** on Android, web (`-d chrome`), Windows (`-d windows`),
    macOS (`-d macos`) or iOS:
    ```bash
-   flutter run
+   just flutter run
    ```
 
 ## Development
 
 ### Running Tests
 ```bash
-flutter test
+just flutter test
 ```
 
 ### Format Code
 ```bash
-dart format .
+just dart format .
 ```
 
 ## Project Status
