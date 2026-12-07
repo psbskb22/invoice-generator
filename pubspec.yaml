@@ -37,15 +37,18 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^2.0.0
   
-  # Firebase (Auth, Firestore, Storage) — local checkout, see packages/
-  just_firebase:
-    path: packages/just_firebase
-  # Only for the FirebaseOptions in the flutterfire-generated firebase_options.dart
-  firebase_core: ^5.0.0
+  # Firebase (Auth, Firestore)
+  firebase_core: ^5.2.0
+  firebase_auth: ^7.1.0
+  cloud_firestore: ^7.2.0
+  google_sign_in: ^7.2.0
+  # Google sign-in on Windows: the OAuth token exchange and PKCE
+  http: ^1.6.0
+  crypto: ^3.0.8
 
   # Local Database and Storage
-  just_database: ^1.4.2
-  just_storage: ^1.2.1
+  just_database: ^2.0.0
+  just_storage: ^2.0.0
 
   # State Management
   just_signals: ^1.0.2
@@ -91,17 +94,6 @@ dev_dependencies:
   
   # Testing
   mocktail: ^1.0.4
-
-# Unreleased fixes in the local clones under packages/ (gitignored): one
-# shared storage instance per directory, no lost writes when saves overlap,
-# migrations on an opened database, ON DELETE CASCADE. Overriding also makes
-# just_firebase use them. Drop once just_storage 1.2.2 and just_database 1.5.0
-# are published.
-dependency_overrides:
-  just_database:
-    path: packages/just_database
-  just_storage:
-    path: packages/just_storage
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

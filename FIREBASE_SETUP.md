@@ -85,7 +85,8 @@ just_database per signed-in user and syncs in the background.
 
 google_sign_in has no Windows support, so the app signs in through the
 system browser instead (OAuth for native apps with a loopback redirect and
-PKCE, in just_firebase). It needs its own OAuth client:
+PKCE, in `lib/core/auth/desktop_google_sign_in_io.dart`). It needs its own
+OAuth client:
 
 1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
    for the Firebase project → **Create credentials → OAuth client ID** →

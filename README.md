@@ -61,7 +61,7 @@ GST invoicing for Indian businesses on Android, iOS, web, Windows and macOS. It 
   - Every report exports to Excel, and each table to CSV
 
 ### 🚧 Next
-Linux, which needs a REST backend in just_firebase; see
+Linux, which needs a REST backend for Firebase; see
 [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
 
 ## Architecture
@@ -91,7 +91,7 @@ lib/
 
 - **Framework**: Flutter 3.47.6 (pinned with FVM)
 - **State Management**: just_signals
-- **Backend**: Firebase (Auth, Firestore, Storage) via just_firebase
+- **Backend**: Firebase Auth and Cloud Firestore
 - **Local Database**: just_database
 - **Secure Storage**: just_storage
 - **Dependency Injection**: just_di
@@ -116,24 +116,16 @@ lib/
    cd invoice_generator
    ```
 
-2. **Fetch just_firebase**
-   The app depends on a local checkout of
-   [just_firebase](https://github.com/just-unknown-dev/just-firebase) in
-   `packages/` (gitignored):
-   ```bash
-   git clone -b release/0.2.0 https://github.com/just-unknown-dev/just-firebase.git packages/just_firebase
-   ```
-
-3. **Install dependencies**
+2. **Install dependencies** (all from pub.dev)
    ```bash
    flutter pub get
    ```
 
-4. **Set up Firebase**
+3. **Set up Firebase**
    The Firebase config files are gitignored. Generate them with
    `flutterfire configure` as described in [FIREBASE_SETUP.md](FIREBASE_SETUP.md).
 
-5. **Run the app** on Android, web (`-d chrome`), Windows (`-d windows`),
+4. **Run the app** on Android, web (`-d chrome`), Windows (`-d windows`),
    macOS (`-d macos`) or iOS:
    ```bash
    flutter run

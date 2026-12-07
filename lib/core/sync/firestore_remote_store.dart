@@ -1,11 +1,12 @@
 import 'dart:async';
 
-import 'package:just_firebase/just_firebase.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../data/local_store.dart';
 import 'remote_store.dart';
 
-/// [RemoteStore] over Firestore through just_firebase.
+/// [RemoteStore] over Cloud Firestore.
 ///
 /// Documents hold the entity JSON plus `updatedAt`, `deletedAt` and the
 /// server-stamped `syncedAt` that pulls page through.
@@ -15,7 +16,7 @@ class FirestoreRemoteStore implements RemoteStore {
     this.timeout = const Duration(seconds: 20),
   });
 
-  final JustFirestore _firestore;
+  final FirebaseFirestore _firestore;
 
   /// Firestore writes wait for the server while offline; give up after this
   /// and retry on the next sync (the SDK still delivers the queued write).
@@ -31,31 +32,24 @@ class FirestoreRemoteStore implements RemoteStore {
     DateTime? since,
     int limit = 500,
   }) async {
-    final result = await _guard(
-      _firestore.getCollection(collection, query: _sinceQuery(since, limit)),
-    );
-    return switch (result) {
-      FirestoreSuccess(:final value) => value.map(_toRecord).toList(),
-      FirestoreFailure(:final error) => throw RemoteUnavailable(error.message),
-    };
+    final snapshot = await _guard(_sinceQuery(collection, since, limit).get());
+    return snapshot.docs.map(_toRecord).toList();
   }
 
   @override
   Stream<List<RemoteRecord>> watchSince(String collection, {DateTime? since}) {
-    return _firestore
-        .watchCollection(collection, query: _sinceQuery(since, null))
-        .map((docs) => docs.map(_toRecord).toList());
+    return _sinceQuery(collection, since, null)
+        .snapshots()
+        .map((snapshot) => snapshot.docs.map(_toRecord).toList())
+        .handleError((Object e) {
+          debugPrint('FirestoreRemoteStore: watching $collection failed ($e)');
+        });
   }
 
   @override
   Future<RemoteRecord?> get(String collection, String id) async {
-    final result = await _guard(
-      _firestore.getDocument('$collection/$id', forceRefresh: true),
-    );
-    return switch (result) {
-      FirestoreSuccess(:final value) => value == null ? null : _toRecord(value),
-      FirestoreFailure(:final error) => throw RemoteUnavailable(error.message),
-    };
+    final snapshot = await _guard(_firestore.doc('$collection/$id').get());
+    return snapshot.exists ? _toRecord(snapshot) : null;
   }
 
   @override
@@ -65,66 +59,82 @@ class FirestoreRemoteStore implements RemoteStore {
     Object value, {
     int limit = 10,
   }) async {
-    final result = await _guard(
-      _firestore.getCollection(
-        collection,
-        query: JustFirestoreQuery(
-          filters: [
-            JustFirestoreFilter(field, FilterOperator.isEqualTo, value),
-          ],
-          limit: limit,
-        ),
-      ),
+    final snapshot = await _guard(
+      _firestore
+          .collection(collection)
+          .where(field, isEqualTo: value)
+          .limit(limit)
+          .get(),
     );
-    return switch (result) {
-      FirestoreSuccess(:final value) => value.map(_toRecord).toList(),
-      FirestoreFailure(:final error) => throw RemoteUnavailable(error.message),
-    };
+    return snapshot.docs.map(_toRecord).toList();
   }
 
   @override
-  Future<void> put(String collection, SyncRecord record) async {
-    final error = await _guard(
-      _firestore.setDocument('$collection/${record.id}', {
+  Future<void> put(String collection, SyncRecord record) {
+    return _guard(
+      _firestore.doc('$collection/${record.id}').set({
         ...record.json,
         _updatedAt: record.updatedAt,
         _deletedAt: record.deletedAt,
-        _syncedAt: JustFieldValue.serverTimestamp,
+        _syncedAt: FieldValue.serverTimestamp(),
       }),
     );
-    if (error != null) throw RemoteUnavailable(error.message);
   }
 
-  JustFirestoreQuery _sinceQuery(DateTime? since, int? limit) =>
-      JustFirestoreQuery(
-        filters: [
-          // A DateTime, so Firestore compares it with the stored timestamp.
-          if (since != null)
-            JustFirestoreFilter(
-              _syncedAt,
-              FilterOperator.isGreaterThanOrEqualTo,
-              since,
-            ),
-        ],
-        orderBy: const [JustFirestoreOrderBy(_syncedAt)],
-        limit: limit,
+  Query<Map<String, dynamic>> _sinceQuery(
+    String collection,
+    DateTime? since,
+    int? limit,
+  ) {
+    Query<Map<String, dynamic>> query = _firestore.collection(collection);
+    if (since != null) {
+      // A DateTime, so Firestore compares it with the stored timestamp.
+      query = query.where(_syncedAt, isGreaterThanOrEqualTo: since);
+    }
+    query = query.orderBy(_syncedAt);
+    return limit == null ? query : query.limit(limit);
+  }
+
+  /// [request], with every failure, including timeouts, as
+  /// [RemoteUnavailable].
+  Future<T> _guard<T>(Future<T> request) async {
+    try {
+      return await request.timeout(
+        timeout,
+        onTimeout: () =>
+            throw const RemoteUnavailable('The server did not respond.'),
       );
+    } on RemoteUnavailable {
+      rethrow;
+    } on FirebaseException catch (e) {
+      throw RemoteUnavailable(_message(e.code));
+    } catch (e) {
+      debugPrint('FirestoreRemoteStore: request failed ($e)');
+      throw const RemoteUnavailable('Failed to access data. Please try again.');
+    }
+  }
 
-  Future<T> _guard<T>(Future<T> request) => request.timeout(
-    timeout,
-    onTimeout: () =>
-        throw const RemoteUnavailable('The server did not respond.'),
-  );
+  static String _message(String code) => switch (code) {
+    'permission-denied' => 'You do not have permission to access this data.',
+    'not-found' => 'The requested data was not found.',
+    'unavailable' => 'Service temporarily unavailable. Please try again.',
+    'deadline-exceeded' => 'Request timed out. Please check your connection.',
+    'resource-exhausted' => 'Service limit reached. Please try again later.',
+    _ => 'Failed to access data. Please try again.',
+  };
 
-  static RemoteRecord _toRecord(JustDocument doc) {
-    final data = Map<String, dynamic>.of(doc.data);
+  static RemoteRecord _toRecord(
+    DocumentSnapshot<Map<String, dynamic>> snapshot,
+  ) {
+    final data = _plain(snapshot.data() ?? const {}) as Map<String, dynamic>;
+    // Null while this device's write has not reached the server yet.
     final syncedAt = data.remove(_syncedAt) as int?;
     final deletedAt = data.remove(_deletedAt) as int?;
     final updatedAt = data[_updatedAt] as int? ?? 0;
     return RemoteRecord(
       SyncRecord(
-        id: doc.id,
-        json: {...data, 'id': doc.id},
+        id: snapshot.id,
+        json: {...data, 'id': snapshot.id},
         updatedAt: updatedAt,
         deletedAt: deletedAt,
       ),
@@ -133,4 +143,19 @@ class FirestoreRemoteStore implements RemoteStore {
           : DateTime.fromMillisecondsSinceEpoch(syncedAt),
     );
   }
+
+  /// Firestore values as plain, JSON-safe ones, the way the app stored
+  /// them: timestamps become milliseconds since the epoch, references their
+  /// path, geo points a `{latitude, longitude}` map and blobs their bytes.
+  static Object? _plain(Object? value) => switch (value) {
+    Timestamp() => value.millisecondsSinceEpoch,
+    DocumentReference() => value.path,
+    GeoPoint() => {'latitude': value.latitude, 'longitude': value.longitude},
+    Blob() => value.bytes,
+    Map() => <String, dynamic>{
+      for (final entry in value.entries) '${entry.key}': _plain(entry.value),
+    },
+    List() => [for (final item in value) _plain(item)],
+    _ => value,
+  };
 }

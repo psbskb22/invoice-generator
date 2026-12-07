@@ -101,9 +101,23 @@ class AppHarness {
   T get<T extends Object>() => session.get<T>();
 
   /// Call at the end of each test, before its timers are checked.
+  ///
+  /// Closing waits for the database's last statement, which the screens may
+  /// have run under the test's fake clock: a callback queued there only runs
+  /// when the test pumps. So pump and run real async work in turns until
+  /// the session has closed, instead of closing inside [WidgetTester.runAsync].
   Future<void> close() async {
     await tester.pumpWidget(const SizedBox());
-    await tester.runAsync(session.close);
+    var closed = false;
+    final closing = session.close().whenComplete(() => closed = true);
+    for (var i = 0; !closed; i++) {
+      if (i == 100) fail('The session did not close.');
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await closing;
     JustDi.reset();
   }
 }

@@ -26,7 +26,7 @@ Progress: phases 0–8 are done (2026-10-21); Windows Google sign-in needs your 
 
 | | Android | iOS | macOS | Web | Windows | Linux |
 |---|---|---|---|---|---|---|
-| Firebase | SDK | SDK | SDK | SDK | SDK (C++ desktop SDK, **beta**) | **Deferred**: no SDK; needs a REST backend in just_firebase |
+| Firebase | SDK | SDK | SDK | SDK | SDK (C++ desktop SDK, **beta**) | **Deferred**: no SDK; needs a REST backend |
 | Email/password | ✅ | ✅ | ✅ | ✅ | ✅ | deferred |
 | Google sign-in | google_sign_in | google_sign_in | google_sign_in | Firebase popup | Browser + loopback OAuth (phase 8) | — |
 | Local data | just_database (file) | file | file | OPFS / IndexedDB | file | file |
@@ -64,15 +64,11 @@ Same layers as today: `domain` (entities, use cases), `data` (repositories, data
 - **Routing.** go_router, with a URL for every screen (for example `/invoices/<id>`), so web gets deep links and the back button works.
 - **Exports** produce bytes in memory; a small platform layer saves or shares them (no `dart:io` in shared code, which also fixes today's web crash).
 
-### just_firebase additions this needs
+### Firebase and Just packages
 
-- Server timestamps, and `Timestamp` values converted to plain millis in `JustDocument`. Today a Timestamp field would break its JSON cache.
-- **Phase 8:** desktop Google sign-in (system browser + loopback redirect + PKCE → Google ID token → Firebase credential).
-- **Later (Linux):** a REST backend behind the same `JustFirebaseAuth` / `JustFirestore` / `JustFirebaseStorage` API.
-
-### Other Just packages
-
-- Point the app at the fixed local just_storage and just_database clones (shared storage instance, cascade, migrations), once those fixes are committed.
+- *Changed:* the app no longer uses just_firebase. It talks to `firebase_auth` and `cloud_firestore` directly: `FirestoreRemoteStore` writes server timestamps and reads `Timestamp` values as plain millis, and `GoogleAuth` signs in on every platform, including Windows through the system browser (loopback redirect + PKCE → Google ID token → Firebase credential, in `lib/core/auth/`).
+- just_storage and just_database come from pub.dev (2.x), which include the fixes the app needed (shared storage instance, cascade, migrations on an open database).
+- **Later (Linux):** a REST backend for Auth and Firestore.
 - Use just_database migrations properly for schema versions.
 
 ## 4. Data model
@@ -164,7 +160,7 @@ Each phase ends with analyze and tests passing, plus a Windows build and a web r
 | 6 | **More documents:** quotes → invoice, credit notes, recurring invoices | Conversion keeps the lines; credit notes adjust balances; recurring runs catch up after days offline |
 | 7 | **Dashboard and reports:** KPIs, chart, ageing, GST summary, exports | Report totals reconcile with the documents in tests |
 | 8 | **Windows Google sign-in** (in just_firebase) | Google sign-in works on a Windows build |
-| — | **Linux** (deferred): REST backend in just_firebase for Auth, Firestore and Storage | — |
+| — | **Linux** (deferred): REST backend for Auth and Firestore | — |
 
 Phase 8 only touches just_firebase, so once phase 2 is done it could run in a parallel session alongside phases 3–7, if you want.
 
@@ -177,7 +173,7 @@ Phase 8 only touches just_firebase, so once phase 2 is done it could run in a pa
 5. **Deploy rules (phase 2):** `firebase deploy --only firestore:rules,storage`. I can run it with your OK, or you can.
 6. **Web images:** set CORS on the Storage bucket (I'll add `cors.json`) with `gsutil cors set cors.json gs://invoice-generator-334e5.firebasestorage.app`.
 7. **macOS and iOS:** build and test on a Mac; I can only keep them compiling.
-8. **Commit the just_storage/just_database fixes**, so the app can depend on them.
+8. ~~**Commit the just_storage/just_database fixes**, so the app can depend on them.~~ Done: both are published as 2.0.0 on pub.dev.
 
 ## 10. New dependencies
 
@@ -185,7 +181,7 @@ Only where no Just package fits:
 
 - **go_router** (Flutter team): routing and web URLs.
 - **url_launcher** (Flutter team): WhatsApp/email links, browser for desktop Google sign-in.
-- **http** (Dart team, inside just_firebase): the desktop OAuth token exchange.
+- **http** and **crypto** (Dart team): the desktop OAuth token exchange and PKCE.
 - **fl_chart**: dashboard charts (or hand-drawn charts with no dependency — question 5).
 - **Noto Sans font files** as assets.
 
@@ -199,7 +195,7 @@ All resolved — see section 1.
 
 ## 12. Risks
 
-- **Windows Firebase SDK is beta:** desktop auth or Firestore issues may need workarounds in just_firebase.
+- **Windows Firebase SDK is beta:** desktop auth or Firestore issues may need workarounds in the app.
 - **Offline numbering:** two devices issuing invoices offline at the same time can clash; sync detects it and asks you.
 - **just_database maturity:** the sessions found several bugs (lost writes, UNIQUE after ROLLBACK). v1 depends on those fixes and adds sync tests that exercise them.
 - **No Mac here:** macOS/iOS issues will surface only when you build there.

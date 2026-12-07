@@ -1,8 +1,7 @@
 /// Local database schema, by version.
 ///
 /// Every statement is idempotent, so a version that was interrupted half way
-/// simply runs again on the next start. just_database's own migration runner
-/// is not used because it is unavailable in the web OPFS worker mode.
+/// simply runs again on the next start.
 abstract final class Schema {
   static const latest = 1;
 

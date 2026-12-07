@@ -89,7 +89,6 @@ class LocalStore<T> {
     int? limit,
     int? offset,
   }) async {
-    // All columns: just_database only sorts on columns it selects.
     final rows = await _db.query(
       'SELECT * FROM $table WHERE deleted_at IS NULL'
       '${where == null ? '' : ' AND ($where)'}'

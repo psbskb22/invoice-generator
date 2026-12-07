@@ -1,9 +1,8 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_di/just_di.dart';
-import 'package:just_firebase/just_firebase.dart'
-    show FirebaseManager, JustFirebaseConfig;
 import 'package:just_storage/just_storage.dart';
 
 import 'app/router.dart';
@@ -18,29 +17,22 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Real paths on the web (/invoices/42), not hash URLs (/#/invoices/42).
   usePathUrlStrategy();
-  // One encrypted store for the whole app: separate instances over the same
-  // file overwrite each other's keys.
   final secureStorage = await JustStorage.encrypted();
-  await FirebaseManager().initialize(
-    options: DefaultFirebaseOptions.currentPlatform,
-    // The app uses neither; native Analytics collection is also switched off
-    // in AndroidManifest.xml and Info.plist.
-    config: const JustFirebaseConfig(
-      enableAnalytics: false,
-      enableRemoteConfig: false,
-      // Google sign-in on Windows: an OAuth "Desktop app" client, passed
-      // with --dart-define-from-file=google_desktop.env (see
-      // google_desktop.env.example). Without it the Google button is hidden
-      // there.
-      desktopGoogleClientId: String.fromEnvironment('GOOGLE_DESKTOP_CLIENT_ID'),
-      desktopGoogleClientSecret: String.fromEnvironment(
-        'GOOGLE_DESKTOP_CLIENT_SECRET',
-      ),
-      appName: 'Invoice Generator',
-    ),
+  // The app uses Firebase Auth and Firestore only.
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await di.init(
     secureStorage: secureStorage,
+    // Google sign-in on Windows: an OAuth "Desktop app" client, passed with
+    // --dart-define-from-file=google_desktop.env (see
+    // google_desktop.env.example). Without it the Google button is hidden
+    // there.
+    desktopGoogleClientId: const String.fromEnvironment(
+      'GOOGLE_DESKTOP_CLIENT_ID',
+    ),
+    desktopGoogleClientSecret: const String.fromEnvironment(
+      'GOOGLE_DESKTOP_CLIENT_SECRET',
+    ),
   );
-  await di.init(secureStorage: secureStorage);
   runApp(const MyApp());
 }
 

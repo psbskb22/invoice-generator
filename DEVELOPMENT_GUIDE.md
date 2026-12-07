@@ -267,25 +267,17 @@ service firebase.storage {
 - Android/iOS development setup
 
 ### Steps:
-1. **Fetch just_firebase:**
-   The app depends on a local checkout of
-   [just_firebase](https://github.com/just-unknown-dev/just-firebase) in
-   `packages/` (gitignored):
-   ```bash
-   git clone -b release/0.2.0 https://github.com/just-unknown-dev/just-firebase.git packages/just_firebase
-   ```
-
-2. **Install dependencies:**
+1. **Install dependencies** (all from pub.dev):
    ```bash
    flutter pub get
    ```
 
-3. **Configure Firebase:**
+2. **Configure Firebase:**
    - Follow `FIREBASE_SETUP.md`
    - Add `google-services.json` (Android)
    - Add `GoogleService-Info.plist` (iOS)
 
-4. **Run the app:**
+3. **Run the app:**
    ```bash
    flutter run
    ```
