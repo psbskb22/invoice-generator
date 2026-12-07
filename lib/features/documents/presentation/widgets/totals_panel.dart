@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/format/amount_in_words.dart';
 import '../../../../core/format/money.dart';

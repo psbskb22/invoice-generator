@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_signals/just_signals.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../app/session_access.dart';
 import '../../../app/widgets/common.dart';
@@ -9,10 +9,10 @@ import '../../../app/widgets/live_query.dart';
 import '../../../core/format/dates.dart';
 import '../../../core/format/money.dart';
 import '../../documents/data/document_repository.dart';
-import '../../payments/data/payment_repository.dart';
-import '../../payments/domain/invoice_balance.dart';
 import '../../documents/domain/document.dart';
 import '../../documents/presentation/widgets/document_status_chip.dart';
+import '../../payments/data/payment_repository.dart';
+import '../../payments/domain/invoice_balance.dart';
 import '../data/customer_repository.dart';
 import '../domain/customer.dart';
 import 'customer_form.dart';

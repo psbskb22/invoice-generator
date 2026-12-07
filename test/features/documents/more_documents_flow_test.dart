@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:invoice_generator/core/data/address.dart';
 import 'package:invoice_generator/features/customers/domain/customer.dart';
@@ -6,6 +5,7 @@ import 'package:invoice_generator/features/documents/data/document_repository.da
 import 'package:invoice_generator/features/documents/domain/document.dart';
 import 'package:invoice_generator/features/recurring/data/recurring_repository.dart';
 import 'package:invoice_generator/features/recurring/domain/recurring_profile.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_harness.dart';
 

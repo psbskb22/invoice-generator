@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +5,7 @@ import 'package:invoice_generator/app/shell/app_destination.dart';
 import 'package:invoice_generator/app/shell/app_shell.dart';
 import 'package:invoice_generator/app/theme.dart';
 import 'package:just_di/just_di.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../features/auth/presentation/controller/auth_controller_test.dart'
     show MockAuthRepository, buildController;

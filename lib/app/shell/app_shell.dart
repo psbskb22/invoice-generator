@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_di/just_di.dart';
 import 'package:just_signals/just_signals.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/layout/window_size.dart';
 import '../../features/auth/presentation/controller/auth_controller.dart';

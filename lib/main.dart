@@ -1,9 +1,9 @@
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_di/just_di.dart';
 import 'package:just_storage/just_storage.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app/router.dart';
 import 'app/theme.dart';

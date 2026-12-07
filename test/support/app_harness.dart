@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:invoice_generator/app/router.dart';
@@ -12,6 +11,7 @@ import 'package:invoice_generator/features/auth/presentation/controller/auth_con
 import 'package:invoice_generator/features/auth/presentation/controller/auth_state.dart';
 import 'package:invoice_generator/features/business/domain/business.dart';
 import 'package:just_di/just_di.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/session/session_controller_test.dart' show FakeNetwork;
 import '../core/sync/fake_remote_store.dart';

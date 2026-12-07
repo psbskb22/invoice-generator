@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:just_di/just_di.dart';
 import 'package:just_signals/just_signals.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/session/session_controller.dart';
 import '../../core/sync/sync_engine.dart';

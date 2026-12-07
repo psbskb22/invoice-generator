@@ -1,7 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_signals/just_signals.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../app/session_access.dart';
 import '../../../app/theme.dart';

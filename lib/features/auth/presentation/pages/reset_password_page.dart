@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_di/just_di.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router.dart';
 import '../controller/auth_controller.dart';

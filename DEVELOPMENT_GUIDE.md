@@ -261,8 +261,8 @@ service firebase.storage {
 ## Running the Application
 
 ### Prerequisites:
-- Flutter SDK 3.47.6 (pinned in `.fvmrc`)
-- Dart SDK 3.13+
+- Flutter SDK 3.50.0 (pinned in `.fvmrc`)
+- Dart SDK 3.14+
 - Firebase project configured
 - Android/iOS development setup
 

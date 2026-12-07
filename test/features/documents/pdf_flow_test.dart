@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:invoice_generator/app/shell/app_shell.dart';
@@ -11,6 +10,7 @@ import 'package:invoice_generator/features/documents/domain/document.dart';
 import 'package:invoice_generator/features/documents/pdf/pdf_template.dart';
 import 'package:invoice_generator/features/documents/presentation/pdf/document_pdf_preview.dart';
 import 'package:invoice_generator/features/documents/presentation/pdf/pdf_actions.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_harness.dart';
 

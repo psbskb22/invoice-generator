@@ -89,7 +89,8 @@ lib/
 
 ## Tech Stack
 
-- **Framework**: Flutter 3.47.6 (pinned with FVM)
+- **Framework**: Flutter 3.50.0 (pinned with FVM)
+- **UI**: material_ui (Material widgets, no longer part of the framework)
 - **State Management**: just_signals
 - **Backend**: Firebase Auth and Cloud Firestore
 - **Local Database**: just_database
@@ -104,8 +105,8 @@ lib/
 ## Getting Started
 
 ### Prerequisites
-- Flutter SDK 3.47.6 (`fvm install` picks it up from `.fvmrc`)
-- Dart SDK 3.13 or higher
+- Flutter SDK 3.50.0 (`fvm install` picks it up from `.fvmrc`)
+- Dart SDK 3.14 or higher
 - Firebase project (see [FIREBASE_SETUP.md](FIREBASE_SETUP.md))
 
 ### Installation

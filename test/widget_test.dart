@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:dartz/dartz.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:invoice_generator/core/error/failures.dart';
 import 'package:invoice_generator/features/auth/domain/entities/user_entity.dart';
 import 'package:invoice_generator/features/auth/presentation/pages/login_page.dart';
 import 'package:just_di/just_di.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'features/auth/presentation/controller/auth_controller_test.dart'

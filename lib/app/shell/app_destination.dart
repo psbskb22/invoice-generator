@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The top-level sections of the app, in sidebar order.
 enum AppDestination {
