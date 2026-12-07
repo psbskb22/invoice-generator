@@ -1,0 +1,16 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web-build",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-I",
+        "C:/Users/psbsk/AppData/Local/Temp/claude/D--Development-AppDevelopment-Personal-InvoiceGenerator-invoice-generator/850cebf3-187a-4c2f-9381-d14a58ad2eab/scratchpad/spa_server.py",
+        "8085",
+        "build/web"
+      ],
+      "port": 8085
+    }
+  ]
+}

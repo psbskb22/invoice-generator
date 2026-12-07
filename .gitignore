@@ -50,3 +50,35 @@ app.*.map.json
 
 # FVM Version Cache
 .fvm/
+
+# Secrets and per-developer config. Never commit these.
+# Regenerate the Firebase files with `flutterfire configure`.
+# Firebase config
+firebase.json
+.firebaserc
+lib/firebase_options*.dart
+**/google-services.json
+**/GoogleService-Info.plist
+**/firebase_app_id_file.json
+
+# Environment files
+.env
+.env.*
+*.env
+
+# Signing keys and certificates
+key.properties
+**/*.keystore
+**/*.jks
+*.p12
+*.p8
+*.pem
+*.cer
+*.mobileprovision
+*.provisionprofile
+
+# Service account and credential files
+*service-account*.json
+*serviceAccount*.json
+*credentials*.json
+client_secret*.json
