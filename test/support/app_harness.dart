@@ -38,12 +38,16 @@ final testBusiness = Business(
 /// fake server, signed in and with a business. Database work runs for real,
 /// so drive it with [settle] rather than plain pumps.
 class AppHarness {
-  AppHarness._(this.tester, this.auth, this.session, this.router);
+  AppHarness._(this.tester, this.auth, this.session, this.router, this.network);
 
   final WidgetTester tester;
   final AuthController auth;
   final SessionController session;
   final GoRouter router;
+
+  /// Online at the start, so the session can open; set
+  /// [FakeNetwork.online] to false to stop syncing.
+  final FakeNetwork network;
 
   static Future<AppHarness> start(
     WidgetTester tester, {
@@ -57,13 +61,14 @@ class AppHarness {
     JustDi.reset();
     final auth = buildController(MockAuthRepository());
     late SessionController session;
+    final network = FakeNetwork();
     await tester.runAsync(() async {
       JustDi.registerSingleton(auth);
       JustDi.registerSingleton(FileExportService());
       session = SessionController(
         auth: auth,
         remote: FakeRemoteStore(),
-        network: FakeNetwork(),
+        network: network,
         openDatabase: (_) => AppDatabase.inMemory(),
       );
       JustDi.registerSingleton(session);
@@ -78,7 +83,7 @@ class AppHarness {
     await tester.pumpWidget(
       MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
     );
-    final harness = AppHarness._(tester, auth, session, router);
+    final harness = AppHarness._(tester, auth, session, router, network);
     await harness.settle();
     return harness;
   }

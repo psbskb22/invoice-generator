@@ -99,6 +99,14 @@ class LocalStore<T> {
     return rows.map(_decode).toList();
   }
 
+  /// Ids of the live records.
+  Future<List<String>> ids() async {
+    final rows = await _db.query(
+      'SELECT id FROM $table WHERE deleted_at IS NULL',
+    );
+    return [for (final row in rows) row['id'] as String];
+  }
+
   Future<int> count({String? where}) async {
     final rows = await _db.query(
       'SELECT COUNT(*) AS n FROM $table WHERE deleted_at IS NULL'

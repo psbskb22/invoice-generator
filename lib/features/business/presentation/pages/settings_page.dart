@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:just_di/just_di.dart';
 import 'package:just_signals/just_signals.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,7 @@ import '../../../../core/gst/gstin.dart';
 import '../../../../core/payments/upi.dart';
 import '../../../../core/session/session_controller.dart';
 import '../../../auth/presentation/controller/auth_controller.dart';
+import '../../../developer/presentation/developer_section.dart';
 import '../../../documents/domain/document_numbering.dart';
 import '../../../documents/pdf/pdf_template.dart';
 import '../../../documents/pdf/printable_document.dart';
@@ -535,6 +537,8 @@ class _BusinessFormState extends State<_BusinessForm> {
                     ),
                   ],
                 ),
+                // Compiled out of release and profile builds.
+                if (kDebugMode) ...[gap, const DeveloperSection()],
                 const SizedBox(height: 32),
               ],
             ),
