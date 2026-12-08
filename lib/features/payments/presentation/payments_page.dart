@@ -135,6 +135,7 @@ class _PaymentListState extends State<_PaymentList> {
     ];
     final theme = Theme.of(context);
     return ListView.builder(
+      padding: ListDetailLayout.listPadding,
       itemCount: shown.length + 1,
       itemBuilder: (context, index) {
         if (index == 0) return _Received(payments: payments);
@@ -142,7 +143,7 @@ class _PaymentListState extends State<_PaymentList> {
         final invoice = invoices[payment.documentId];
         return ListTile(
           selected: payment.id == widget.selectedId,
-          leading: Icon(iconFor(payment.method)),
+          leading: CircleAvatar(child: Icon(iconFor(payment.method), size: 20)),
           title: Row(
             children: [
               Expanded(
@@ -179,7 +180,6 @@ class _Received extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final today = Json.dateOnly(DateTime.now());
     final financialYear = FinancialYear.of(today);
     var month = 0, year = 0;
@@ -193,27 +193,18 @@ class _Received extends StatelessWidget {
       }
     }
 
-    Widget figure(String label, int paise) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        Text(Money.format(paise), style: theme.textTheme.titleMedium),
-      ],
-    );
-
+    // Two tiles side by side, lined up with the rows' text.
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: Wrap(
-        spacing: 32,
-        runSpacing: 8,
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
+      child: Row(
+        spacing: 8,
         children: [
-          figure('This month', month),
-          figure('FY $financialYear', year),
+          Expanded(
+            child: Stat(label: 'This month', value: Money.format(month)),
+          ),
+          Expanded(
+            child: Stat(label: 'FY $financialYear', value: Money.format(year)),
+          ),
         ],
       ),
     );
@@ -338,8 +329,7 @@ class _PaymentDetailState extends State<_PaymentDetail> {
               const SizedBox(width: 8),
             ],
           ),
-          body: ListView(
-            padding: const EdgeInsets.all(16),
+          body: PageListView(
             children: [
               SectionCard(
                 title: 'Received from ${invoice.party?.name ?? 'customer'}',

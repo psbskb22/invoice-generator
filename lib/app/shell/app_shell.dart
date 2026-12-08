@@ -239,7 +239,8 @@ class _SidebarShell extends StatelessWidget {
           // The account stays pinned below the scrolling sections.
           SizedBox(
             width: width,
-            child: ColoredBox(
+            // Material, not a ColoredBox, so the account tiles' ink shows.
+            child: Material(
               color:
                   theme.navigationDrawerTheme.backgroundColor ??
                   theme.colorScheme.surfaceContainerLow,

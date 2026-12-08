@@ -148,8 +148,8 @@ class _Overview extends StatelessWidget {
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 1000;
         const gap = SizedBox(height: 16, width: 16);
-        return ListView(
-          padding: const EdgeInsets.all(16),
+        return PageListView(
+          maxWidth: 1400,
           children: [
             LayoutBuilder(
               builder: (context, box) {
@@ -232,6 +232,7 @@ class _Figure extends StatelessWidget {
               Text(
                 label,
                 style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w500,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -440,10 +441,19 @@ class _OverdueCard extends StatelessWidget {
               entry.invoice.party?.name ?? 'No customer',
               overflow: TextOverflow.ellipsis,
             ),
-            subtitle: Text(
-              '${entry.invoice.number} · ${entry.daysOverdue} '
-              '${entry.daysOverdue == 1 ? 'day' : 'days'} overdue',
-              style: TextStyle(color: colors.overdue),
+            // Only the days in red, so the card is not a wall of it.
+            subtitle: Text.rich(
+              TextSpan(
+                text: '${entry.invoice.number} · ',
+                children: [
+                  TextSpan(
+                    text:
+                        '${entry.daysOverdue} '
+                        '${entry.daysOverdue == 1 ? 'day' : 'days'} overdue',
+                    style: TextStyle(color: colors.overdue),
+                  ),
+                ],
+              ),
             ),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,

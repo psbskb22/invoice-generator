@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/layout/window_size.dart';
@@ -28,8 +30,21 @@ class EmptyState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 56, color: theme.colorScheme.outline),
-              const SizedBox(height: 16),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: theme.colorScheme.secondaryContainer,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Icon(
+                    icon,
+                    size: 32,
+                    color: theme.colorScheme.onSecondaryContainer,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
               Text(
                 title,
                 style: theme.textTheme.titleMedium,
@@ -77,16 +92,93 @@ class SectionCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(child: Text(title, style: theme.textTheme.titleSmall)),
-                ?trailing,
-              ],
+            // The same height with or without a button beside the title.
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 32),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(title, style: theme.textTheme.titleSmall),
+                  ),
+                  ?trailing,
+                ],
+              ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
             ...children,
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A figure and what it is, on a small card.
+class Stat extends StatelessWidget {
+  const Stat({super.key, required this.label, required this.value, this.color});
+
+  final String label;
+  final String value;
+
+  /// The value's colour, e.g. for an amount overdue.
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.cardTheme.color,
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        borderRadius: const BorderRadius.all(Radius.circular(10)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A page's scrolling content, centred and at most [maxWidth] wide on big
+/// screens, yet scrolling from anywhere in the window.
+class PageListView extends StatelessWidget {
+  const PageListView({super.key, required this.children, this.maxWidth = 960});
+
+  final List<Widget> children;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => ListView(
+        padding: EdgeInsets.symmetric(
+          horizontal: math.max(16, (constraints.maxWidth - maxWidth) / 2),
+          vertical: 16,
+        ),
+        children: children,
       ),
     );
   }
@@ -111,6 +203,7 @@ class SearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return TextField(
       controller: controller,
       focusNode: focusNode,
@@ -118,8 +211,20 @@ class SearchField extends StatelessWidget {
       onChanged: onChanged,
       decoration: InputDecoration(
         hintText: hint,
-        prefixIcon: const Icon(Icons.search),
+        prefixIcon: const Icon(Icons.search, size: 20),
         isDense: true,
+        // A filled, borderless box: quieter than the form fields, outlined
+        // only while typing.
+        filled: true,
+        fillColor: scheme.surfaceContainerHigh,
+        border: WidgetStateInputBorder.resolveWith(
+          (states) => OutlineInputBorder(
+            borderRadius: const BorderRadius.all(Radius.circular(10)),
+            borderSide: states.contains(WidgetState.focused)
+                ? BorderSide(color: scheme.primary, width: 2)
+                : BorderSide.none,
+          ),
+        ),
       ),
     );
   }

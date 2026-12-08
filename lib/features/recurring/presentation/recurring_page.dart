@@ -117,15 +117,19 @@ class _ScheduleListState extends State<_ScheduleList> {
             );
           }
           return ListView.builder(
+            padding: ListDetailLayout.listPadding,
             itemCount: profiles.length,
             itemBuilder: (context, index) {
               final profile = profiles[index];
               return ListTile(
                 selected: profile.id == widget.selectedId,
-                leading: Icon(
-                  profile.active
-                      ? Icons.event_repeat
-                      : Icons.pause_circle_outline,
+                leading: CircleAvatar(
+                  child: Icon(
+                    profile.active
+                        ? Icons.event_repeat
+                        : Icons.pause_circle_outline,
+                    size: 20,
+                  ),
                 ),
                 title: Row(
                   children: [
@@ -271,8 +275,7 @@ class _ScheduleDetailState extends State<_ScheduleDetail> {
               const SizedBox(width: 8),
             ],
           ),
-          body: ListView(
-            padding: const EdgeInsets.all(16),
+          body: PageListView(
             children: [
               SectionCard(
                 title: 'Schedule',

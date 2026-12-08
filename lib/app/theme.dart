@@ -117,8 +117,49 @@ abstract final class AppTheme {
         ),
       ),
       dividerTheme: DividerThemeData(color: scheme.outlineVariant, space: 1),
-      inputDecorationTheme: const InputDecorationThemeData(
-        border: OutlineInputBorder(borderRadius: radius),
+      inputDecorationTheme: InputDecorationThemeData(
+        // A light outline at rest that darkens on hover and turns primary
+        // when focused, so a form of fields reads as calm, not boxed in.
+        border: WidgetStateInputBorder.resolveWith((states) {
+          final focused = states.contains(WidgetState.focused);
+          final color = states.contains(WidgetState.disabled)
+              ? scheme.onSurface.withValues(alpha: 0.12)
+              : states.contains(WidgetState.error)
+              ? scheme.error
+              : focused
+              ? scheme.primary
+              : states.contains(WidgetState.hovered)
+              ? scheme.outline
+              : controlBorder;
+          return OutlineInputBorder(
+            borderRadius: radius,
+            borderSide: BorderSide(color: color, width: focused ? 2 : 1),
+          );
+        }),
+      ),
+      // Flat switches: a grey track when off and the brand colour when on,
+      // without Material's outline.
+      switchTheme: SwitchThemeData(
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? null
+              : selectedOr(
+                  states,
+                  scheme.primary,
+                  scheme.surfaceContainerHighest,
+                ),
+        ),
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? null
+              : selectedOr(states, scheme.onPrimary, scheme.outline),
+        ),
+      ),
+      // Rounded hover and press highlights. ListDetailLayout adds the
+      // selected rows' colour to its own lists.
+      listTileTheme: const ListTileThemeData(
+        shape: RoundedRectangleBorder(borderRadius: radius),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(shape: controlShape),

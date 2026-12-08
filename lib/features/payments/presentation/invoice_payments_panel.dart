@@ -79,9 +79,9 @@ class InvoicePaymentsPanel extends StatelessWidget {
       ],
     );
 
+    // The invoice's state shows in the summary above, so not here too.
     return SectionCard(
       title: 'Payments',
-      trailing: DocumentStateChip(invoice, balance: balance),
       children: [
         Wrap(
           spacing: 32,

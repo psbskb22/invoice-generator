@@ -42,34 +42,103 @@ class DocumentView extends StatelessWidget {
     final placeOfSupply = IndianState.byCode(document.placeOfSupply);
     final wide = WindowSize.of(context).index >= WindowSize.medium.index;
 
-    final facts = Wrap(
-      spacing: 32,
-      runSpacing: 12,
-      children: [
-        _Fact(
-          document.type == DocumentType.invoice && totals.mode == TaxMode.none
-              ? 'Bill of supply'
-              : document.type.label,
-          document.number ?? 'Draft',
-          trailing: DocumentStateChip(document, balance: balance),
+    final muted = theme.colorScheme.onSurfaceVariant;
+    // Who it is for, its number and state, and what it comes to.
+    final summary = Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        document.type == DocumentType.invoice &&
+                                totals.mode == TaxMode.none
+                            ? 'Bill of supply'
+                            : document.type.label,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: muted,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        party?.name ?? 'No customer',
+                        style: theme.textTheme.titleLarge,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            document.number ?? 'Draft',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: muted,
+                            ),
+                          ),
+                          DocumentStateChip(document, balance: balance),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      'Total',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: muted,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      Money.format(document.totalPaise),
+                      style: theme.textTheme.headlineSmall,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const Divider(height: 32),
+            Wrap(
+              spacing: 32,
+              runSpacing: 12,
+              children: [
+                _Fact('Date', Dates.medium(document.issueDate)),
+                if (document.dueDate != null)
+                  _Fact(
+                    document.type.dueLabel,
+                    Dates.medium(document.dueDate!),
+                  ),
+                if (placeOfSupply != null)
+                  _Fact(
+                    'Place of supply',
+                    '${placeOfSupply.name} (${placeOfSupply.code})',
+                  ),
+              ],
+            ),
+          ],
         ),
-        _Fact('Date', Dates.medium(document.issueDate)),
-        if (document.dueDate != null)
-          _Fact(document.type.dueLabel, Dates.medium(document.dueDate!)),
-        if (placeOfSupply != null)
-          _Fact(
-            'Place of supply',
-            '${placeOfSupply.name} (${placeOfSupply.code})',
-          ),
-      ],
+      ),
     );
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return PageListView(
       children: [
-        if (header != null) ...[header!, const SizedBox(height: 16)],
-        facts,
+        summary,
         const SizedBox(height: 16),
+        if (header != null) ...[header!, const SizedBox(height: 16)],
         SectionCard(
           title: 'Bill to',
           children: [
@@ -146,11 +215,10 @@ class DocumentView extends StatelessWidget {
 }
 
 class _Fact extends StatelessWidget {
-  const _Fact(this.label, this.value, {this.trailing});
+  const _Fact(this.label, this.value);
 
   final String label;
   final String value;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -165,13 +233,7 @@ class _Fact extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(value, style: theme.textTheme.titleSmall),
-            if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-          ],
-        ),
+        Text(value, style: theme.textTheme.titleSmall),
       ],
     );
   }

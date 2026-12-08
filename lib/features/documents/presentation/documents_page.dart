@@ -267,6 +267,7 @@ class _DocumentListState extends State<_DocumentList> {
           : const EmptyState(icon: Icons.search_off, title: 'Nothing matches');
     }
     return ListView.builder(
+      padding: ListDetailLayout.listPadding,
       itemCount: documents.length,
       itemBuilder: (context, index) {
         final document = documents[index];

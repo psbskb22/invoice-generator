@@ -118,6 +118,7 @@ class _CustomerListState extends State<_CustomerList> {
                         );
                 }
                 return ListView.builder(
+                  padding: ListDetailLayout.listPadding,
                   itemCount: customers.length,
                   itemBuilder: (context, index) {
                     final customer = customers[index];
@@ -250,9 +251,28 @@ class _CustomerDetailState extends State<_CustomerDetail> {
               const SizedBox(width: 8),
             ],
           ),
-          body: ListView(
-            padding: const EdgeInsets.all(16),
+          body: PageListView(
             children: [
+              if (invoices.isNotEmpty) ...[
+                Row(
+                  spacing: 12,
+                  children: [
+                    Expanded(
+                      child: Stat(
+                        label: 'Billed so far',
+                        value: Money.format(billed),
+                      ),
+                    ),
+                    Expanded(
+                      child: Stat(
+                        label: 'Outstanding',
+                        value: Money.format(outstanding),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
               SectionCard(
                 title: 'Details',
                 children: [
@@ -291,11 +311,6 @@ class _CustomerDetailState extends State<_CustomerDetail> {
                       ),
                     )
                   else ...[
-                    Text(
-                      'Billed so far: ${Money.format(billed)} · '
-                      'Outstanding: ${Money.format(outstanding)}',
-                    ),
-                    const SizedBox(height: 8),
                     for (final invoice in invoices)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
@@ -304,7 +319,10 @@ class _CustomerDetailState extends State<_CustomerDetail> {
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(Money.format(invoice.totalPaise)),
+                            Text(
+                              Money.format(invoice.totalPaise),
+                              style: theme.textTheme.bodyMedium,
+                            ),
                             const SizedBox(width: 12),
                             DocumentStateChip(
                               invoice,

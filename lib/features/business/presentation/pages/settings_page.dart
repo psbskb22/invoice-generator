@@ -262,287 +262,269 @@ class _BusinessFormState extends State<_BusinessForm> {
       ),
       body: Form(
         key: _formKey,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 860),
-            child: ListView(
-              padding: const EdgeInsets.all(16),
+        child: PageListView(
+          maxWidth: 860,
+          children: [
+            SectionCard(
+              title: 'Business',
               children: [
-                SectionCard(
-                  title: 'Business',
-                  children: [
-                    _row([
-                      _field(
-                        'legalName',
-                        'Legal name',
-                        caps: TextCapitalization.words,
-                        validator: (v) =>
-                            v == null || v.trim().isEmpty ? 'Required' : null,
-                      ),
-                      _field(
-                        'tradeName',
-                        'Trade name (optional)',
-                        caps: TextCapitalization.words,
-                      ),
-                    ]),
-                    gap,
-                    _row([
-                      DropdownButtonFormField<GstRegistration>(
-                        initialValue: _registration,
-                        decoration: const InputDecoration(
-                          labelText: 'GST registration',
-                        ),
-                        items: const [
-                          DropdownMenuItem(
-                            value: GstRegistration.regular,
-                            child: Text('Registered (regular)'),
-                          ),
-                          DropdownMenuItem(
-                            value: GstRegistration.composition,
-                            child: Text('Composition scheme'),
-                          ),
-                          DropdownMenuItem(
-                            value: GstRegistration.unregistered,
-                            child: Text('Not registered'),
-                          ),
-                        ],
-                        onChanged: (value) =>
-                            setState(() => _registration = value!),
-                      ),
-                      if (chargesGst)
-                        _field(
-                          'gstin',
-                          'GSTIN',
-                          caps: TextCapitalization.characters,
-                          validator: (v) => Gstin.validate(v ?? ''),
-                        )
-                      else
-                        const SizedBox.shrink(),
-                    ]),
-                    gap,
-                    _row([
-                      StateDropdownField(
-                        label: 'State',
-                        stateCode: _stateCode,
-                        onChanged: (value) =>
-                            setState(() => _stateCode = value ?? _stateCode),
-                        validator: (value) {
-                          final gstin = Gstin.normalize(_fields['gstin']!.text);
-                          if (chargesGst &&
-                              gstin.length >= 2 &&
-                              gstin.substring(0, 2) != value) {
-                            return 'Does not match the GSTIN';
-                          }
-                          return null;
-                        },
-                      ),
-                      _field(
-                        'pan',
-                        'PAN',
-                        caps: TextCapitalization.characters,
-                        validator: (v) {
-                          final pan = v?.trim().toUpperCase() ?? '';
-                          return pan.isEmpty ||
-                                  RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]$')
-                                      .hasMatch(pan)
-                              ? null
-                              : 'Not a valid PAN';
-                        },
-                      ),
-                    ]),
-                  ],
-                ),
+                _row([
+                  _field(
+                    'legalName',
+                    'Legal name',
+                    caps: TextCapitalization.words,
+                    validator: (v) =>
+                        v == null || v.trim().isEmpty ? 'Required' : null,
+                  ),
+                  _field(
+                    'tradeName',
+                    'Trade name (optional)',
+                    caps: TextCapitalization.words,
+                  ),
+                ]),
                 gap,
-                SectionCard(
-                  title: 'Address and contact',
-                  children: [
-                    _field('line1', 'Address line 1'),
-                    gap,
-                    _field('line2', 'Address line 2'),
-                    gap,
-                    _row([
-                      _field('city', 'City'),
-                      _field(
-                        'pincode',
-                        'PIN code',
-                        keyboard: TextInputType.number,
-                        validator: (v) {
-                          final pin = v?.trim() ?? '';
-                          return pin.isEmpty || RegExp(r'^\d{6}$').hasMatch(pin)
-                              ? null
-                              : '6 digits';
-                        },
+                _row([
+                  DropdownButtonFormField<GstRegistration>(
+                    initialValue: _registration,
+                    decoration: const InputDecoration(
+                      labelText: 'GST registration',
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: GstRegistration.regular,
+                        child: Text('Registered (regular)'),
                       ),
-                    ]),
-                    gap,
-                    _row([
-                      _field('phone', 'Phone', keyboard: TextInputType.phone),
-                      _field(
-                        'email',
-                        'Email',
-                        keyboard: TextInputType.emailAddress,
+                      DropdownMenuItem(
+                        value: GstRegistration.composition,
+                        child: Text('Composition scheme'),
                       ),
-                    ]),
-                    gap,
-                    _field('website', 'Website', keyboard: TextInputType.url),
-                  ],
-                ),
-                gap,
-                SectionCard(
-                  title: 'Getting paid',
-                  children: [
+                      DropdownMenuItem(
+                        value: GstRegistration.unregistered,
+                        child: Text('Not registered'),
+                      ),
+                    ],
+                    onChanged: (value) =>
+                        setState(() => _registration = value!),
+                  ),
+                  if (chargesGst)
                     _field(
-                      'upiId',
-                      'UPI ID',
-                      helper:
-                          'Shown as a QR code on invoices, e.g. acme@okicici',
-                      validator: (v) {
-                        final upi = v?.trim() ?? '';
-                        return upi.isEmpty || Upi.isValidId(upi)
-                            ? null
-                            : 'Looks like name@bank';
-                      },
-                    ),
-                    gap,
-                    _row([
-                      _field('accountName', 'Account holder'),
-                      _field(
-                        'accountNumber',
-                        'Account number',
-                        keyboard: TextInputType.number,
-                      ),
-                    ]),
-                    gap,
-                    _row([
-                      _field(
-                        'ifsc',
-                        'IFSC',
-                        caps: TextCapitalization.characters,
-                        validator: (v) {
-                          final ifsc = v?.trim().toUpperCase() ?? '';
-                          return ifsc.isEmpty ||
-                                  RegExp(r'^[A-Z]{4}0[A-Z0-9]{6}$')
-                                      .hasMatch(ifsc)
-                              ? null
-                              : 'Not a valid IFSC';
-                        },
-                      ),
-                      _field('bankName', 'Bank'),
-                      _field('branch', 'Branch'),
-                    ]),
-                  ],
-                ),
+                      'gstin',
+                      'GSTIN',
+                      caps: TextCapitalization.characters,
+                      validator: (v) => Gstin.validate(v ?? ''),
+                    )
+                  else
+                    const SizedBox.shrink(),
+                ]),
                 gap,
-                SectionCard(
-                  title: 'Invoice defaults',
-                  children: [
-                    SizedBox(
-                      width: 220,
-                      child: _field(
-                        'dueDays',
-                        'Payment due after (days)',
-                        keyboard: TextInputType.number,
-                        validator: (v) {
-                          final days = int.tryParse(v?.trim() ?? '');
-                          return days == null || days < 0 || days > 365
-                              ? '0–365'
-                              : null;
-                        },
-                      ),
-                    ),
-                    gap,
-                    _field('notes', 'Default notes', maxLines: 2),
-                    gap,
-                    _field(
-                      'terms',
-                      'Default terms and conditions',
-                      maxLines: 3,
-                    ),
-                  ],
-                ),
-                gap,
-                _DesignSection(
-                  template: _template,
-                  accent: _accent ?? _template.defaultAccent,
-                  onTemplate: (template) =>
-                      setState(() => _template = template),
-                  onAccent: (accent) => setState(() => _accent = accent),
-                  onPreview: _previewDesign,
-                ),
-                gap,
-                SectionCard(
-                  title: 'Numbering',
-                  children: [
-                    Text(
-                      'Next invoice looks like $sample. Numbers restart each financial year.',
-                    ),
-                    gap,
-                    _row([
-                      _field(
-                        'invoicePrefix',
-                        'Invoices',
-                        validator: _prefixValidator,
-                      ),
-                      _field(
-                        'quotePrefix',
-                        'Quotes',
-                        validator: _prefixValidator,
-                      ),
-                      _field(
-                        'creditNotePrefix',
-                        'Credit notes',
-                        validator: _prefixValidator,
-                      ),
-                      _field(
-                        'receiptPrefix',
-                        'Receipts',
-                        validator: _prefixValidator,
-                      ),
-                    ]),
-                    gap,
-                    SizedBox(
-                      width: 220,
-                      child: DropdownButtonFormField<int>(
-                        initialValue: _digits,
-                        decoration: const InputDecoration(labelText: 'Digits'),
-                        items: const [
-                          DropdownMenuItem(value: 3, child: Text('3 (001)')),
-                          DropdownMenuItem(value: 4, child: Text('4 (0001)')),
-                          DropdownMenuItem(value: 5, child: Text('5 (00001)')),
-                        ],
-                        onChanged: (value) => setState(() => _digits = value!),
-                      ),
-                    ),
-                  ],
-                ),
-                gap,
-                SectionCard(
-                  title: 'Account',
-                  children: [
-                    Text('Signed in as ${widget.email}'),
-                    const SizedBox(height: 8),
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: SyncStatusIndicator(),
-                    ),
-                    gap,
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: OutlinedButton.icon(
-                        onPressed: JustDi.get<AuthController>().signOut,
-                        icon: const Icon(Icons.logout),
-                        label: const Text('Sign out'),
-                      ),
-                    ),
-                  ],
-                ),
-                // Compiled out of release and profile builds.
-                if (kDebugMode) ...[gap, const DeveloperSection()],
-                const SizedBox(height: 32),
+                _row([
+                  StateDropdownField(
+                    label: 'State',
+                    stateCode: _stateCode,
+                    onChanged: (value) =>
+                        setState(() => _stateCode = value ?? _stateCode),
+                    validator: (value) {
+                      final gstin = Gstin.normalize(_fields['gstin']!.text);
+                      if (chargesGst &&
+                          gstin.length >= 2 &&
+                          gstin.substring(0, 2) != value) {
+                        return 'Does not match the GSTIN';
+                      }
+                      return null;
+                    },
+                  ),
+                  _field(
+                    'pan',
+                    'PAN',
+                    caps: TextCapitalization.characters,
+                    validator: (v) {
+                      final pan = v?.trim().toUpperCase() ?? '';
+                      return pan.isEmpty ||
+                              RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]$').hasMatch(pan)
+                          ? null
+                          : 'Not a valid PAN';
+                    },
+                  ),
+                ]),
               ],
             ),
-          ),
+            gap,
+            SectionCard(
+              title: 'Address and contact',
+              children: [
+                _field('line1', 'Address line 1'),
+                gap,
+                _field('line2', 'Address line 2'),
+                gap,
+                _row([
+                  _field('city', 'City'),
+                  _field(
+                    'pincode',
+                    'PIN code',
+                    keyboard: TextInputType.number,
+                    validator: (v) {
+                      final pin = v?.trim() ?? '';
+                      return pin.isEmpty || RegExp(r'^\d{6}$').hasMatch(pin)
+                          ? null
+                          : '6 digits';
+                    },
+                  ),
+                ]),
+                gap,
+                _row([
+                  _field('phone', 'Phone', keyboard: TextInputType.phone),
+                  _field(
+                    'email',
+                    'Email',
+                    keyboard: TextInputType.emailAddress,
+                  ),
+                ]),
+                gap,
+                _field('website', 'Website', keyboard: TextInputType.url),
+              ],
+            ),
+            gap,
+            SectionCard(
+              title: 'Getting paid',
+              children: [
+                _field(
+                  'upiId',
+                  'UPI ID',
+                  helper: 'Shown as a QR code on invoices, e.g. acme@okicici',
+                  validator: (v) {
+                    final upi = v?.trim() ?? '';
+                    return upi.isEmpty || Upi.isValidId(upi)
+                        ? null
+                        : 'Looks like name@bank';
+                  },
+                ),
+                gap,
+                _row([
+                  _field('accountName', 'Account holder'),
+                  _field(
+                    'accountNumber',
+                    'Account number',
+                    keyboard: TextInputType.number,
+                  ),
+                ]),
+                gap,
+                _row([
+                  _field(
+                    'ifsc',
+                    'IFSC',
+                    caps: TextCapitalization.characters,
+                    validator: (v) {
+                      final ifsc = v?.trim().toUpperCase() ?? '';
+                      return ifsc.isEmpty ||
+                              RegExp(r'^[A-Z]{4}0[A-Z0-9]{6}$').hasMatch(ifsc)
+                          ? null
+                          : 'Not a valid IFSC';
+                    },
+                  ),
+                  _field('bankName', 'Bank'),
+                  _field('branch', 'Branch'),
+                ]),
+              ],
+            ),
+            gap,
+            SectionCard(
+              title: 'Invoice defaults',
+              children: [
+                SizedBox(
+                  width: 220,
+                  child: _field(
+                    'dueDays',
+                    'Payment due after (days)',
+                    keyboard: TextInputType.number,
+                    validator: (v) {
+                      final days = int.tryParse(v?.trim() ?? '');
+                      return days == null || days < 0 || days > 365
+                          ? '0–365'
+                          : null;
+                    },
+                  ),
+                ),
+                gap,
+                _field('notes', 'Default notes', maxLines: 2),
+                gap,
+                _field('terms', 'Default terms and conditions', maxLines: 3),
+              ],
+            ),
+            gap,
+            _DesignSection(
+              template: _template,
+              accent: _accent ?? _template.defaultAccent,
+              onTemplate: (template) => setState(() => _template = template),
+              onAccent: (accent) => setState(() => _accent = accent),
+              onPreview: _previewDesign,
+            ),
+            gap,
+            SectionCard(
+              title: 'Numbering',
+              children: [
+                Text(
+                  'Next invoice looks like $sample. Numbers restart each financial year.',
+                ),
+                gap,
+                _row([
+                  _field(
+                    'invoicePrefix',
+                    'Invoices',
+                    validator: _prefixValidator,
+                  ),
+                  _field('quotePrefix', 'Quotes', validator: _prefixValidator),
+                  _field(
+                    'creditNotePrefix',
+                    'Credit notes',
+                    validator: _prefixValidator,
+                  ),
+                  _field(
+                    'receiptPrefix',
+                    'Receipts',
+                    validator: _prefixValidator,
+                  ),
+                ]),
+                gap,
+                SizedBox(
+                  width: 220,
+                  child: DropdownButtonFormField<int>(
+                    initialValue: _digits,
+                    decoration: const InputDecoration(labelText: 'Digits'),
+                    items: const [
+                      DropdownMenuItem(value: 3, child: Text('3 (001)')),
+                      DropdownMenuItem(value: 4, child: Text('4 (0001)')),
+                      DropdownMenuItem(value: 5, child: Text('5 (00001)')),
+                    ],
+                    onChanged: (value) => setState(() => _digits = value!),
+                  ),
+                ),
+              ],
+            ),
+            gap,
+            SectionCard(
+              title: 'Account',
+              children: [
+                Text('Signed in as ${widget.email}'),
+                const SizedBox(height: 8),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: SyncStatusIndicator(),
+                ),
+                gap,
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    onPressed: JustDi.get<AuthController>().signOut,
+                    icon: const Icon(Icons.logout),
+                    label: const Text('Sign out'),
+                  ),
+                ),
+              ],
+            ),
+            // Compiled out of release and profile builds.
+            if (kDebugMode) ...[gap, const DeveloperSection()],
+            const SizedBox(height: 32),
+          ],
         ),
       ),
     );

@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:just_di/just_di.dart';
@@ -142,46 +141,36 @@ class _ReportsPageState extends State<ReportsPage> {
           ),
           body: data == null
               ? const Center(child: CircularProgressIndicator())
-              : LayoutBuilder(
-                  builder: (context, constraints) => ListView(
-                    // Centred and at most _maxWidth wide on big screens,
-                    // still scrolling from anywhere in the page.
-                    padding: EdgeInsets.symmetric(
-                      horizontal: math.max(
-                        16,
-                        (constraints.maxWidth - _maxWidth) / 2,
+              : PageListView(
+                  maxWidth: _maxWidth,
+                  children: [
+                    _controls(data),
+                    const SizedBox(height: 16),
+                    if (_kind.isGst &&
+                        data.business.registration != GstRegistration.regular)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: _Note(
+                          data.business.registration ==
+                                  GstRegistration.composition
+                              ? 'Composition businesses file CMP-08 and '
+                                    'GSTR-4 rather than these returns; the '
+                                    'figures are for reference.'
+                              : 'Your business is not registered for GST, '
+                                    'so there is nothing to file.',
+                        ),
                       ),
-                      vertical: 16,
-                    ),
-                    children: [
-                      _controls(data),
+                    for (final table in tables) ...[
+                      ReportTableCard(
+                        table: table,
+                        fileName: '${_fileStem}_${table.title}'.replaceAll(
+                          ' ',
+                          '-',
+                        ),
+                      ),
                       const SizedBox(height: 16),
-                      if (_kind.isGst &&
-                          data.business.registration != GstRegistration.regular)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: _Note(
-                            data.business.registration ==
-                                    GstRegistration.composition
-                                ? 'Composition businesses file CMP-08 and '
-                                      'GSTR-4 rather than these returns; the '
-                                      'figures are for reference.'
-                                : 'Your business is not registered for GST, '
-                                      'so there is nothing to file.',
-                          ),
-                        ),
-                      for (final table in tables) ...[
-                        ReportTableCard(
-                          table: table,
-                          fileName: '${_fileStem}_${table.title}'.replaceAll(
-                            ' ',
-                            '-',
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
                     ],
-                  ),
+                  ],
                 ),
         );
       },
